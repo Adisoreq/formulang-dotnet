@@ -8,6 +8,26 @@
 
 All notable changes of **FormuLang.NET**. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the library uses [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+Faster execution of formulas run for every candle or element; the results, the errors, the memory and the order of side effects are the same as in `1.3.0` (the optimizations of FormuLang-TS `7556359`).
+
+### Changed
+
+- The evaluator compiles every sequence once for every environment into delegates instead of interpreting the tree in every execution. A sequence of side-effect-free functions (without writes to the memory, or with one write and no `IF`, `AND` or `OR`) is a tree of delegates; any other one follows the parsing queue as before, with the values in an array instead of a dictionary. The functions defined when a sequence is compiled are resolved once.
+- An overload whose templates are of one base type or of any type is matched without the general rules and without copying the arguments; `Function.Invoke` does not copy an array of arguments. The element types of an Array of 64 or more elements made by `Value.Array` are checked once for every element type (e.g. `CLOSE` passed in every iteration).
+- `Value.Null()`, `Value.Null("null")`, `Value.Boolean(true, "true")`, `Value.Boolean(false, "false")` and `Value.Error(Errors.Success(), "")` return shared instances, whose `SetValue` is an `OPERATION_ERROR`; values with other expressions are created as before.
+- An iteration does not copy the keys of the environment again when neither they nor the copies changed, and does not look for context variables when there are none; `I` is not created again for every read.
+- The Objects of `CANDLES` are created when `CANDLES` is first read (`StockSeries.CandlesValue`), with one instance of the type `Object<Stock.Candle>`; the Numbers of the series and of the candles format their expressions when they are first read.
+- The parameters of a lambda are kept in an array instead of a dictionary.
+
+### Added
+
+- `Value.Success()`: the shared `SUCCESS` Error value with an empty expression.
+- `Object(int capacity)`: an empty object with room for a number of properties.
+- `bench/FormuLang.NET.Benchmarks`: the time per candle of indicators, a pattern and strategies, compared with plain C# implementations ([Development](docs/development.md#building-and-running)).
+- `EvaluatorDifferentialTests`: the compiled evaluator against the tree interpreter of `1.3.0` (`TreeEvaluator`) for the formulas of the web preview in every context type and for formulas that reach the rules of the evaluation order.
+
 ## [1.3.0] - 2026-11-28
 
 **Supported standards:** `core-1.3`, `stock-1.3` ([`Adisoreq/FormuLang@f4dfc3e`](https://github.com/Adisoreq/FormuLang/tree/f4dfc3e); backward compatible with `core-1.0` - `core-1.2` and `stock-1.0` - `stock-1.2`). Formulas whose result is a value in `1.2` give the same value; only formulas whose result was an Error can give a value now (also inside `IFERR` and `ISERR`). The choices that the standard leaves open are the same as in FormuLang-TS 1.3.0 ([Conformance](docs/conformance.md#implementation-choices), I33 - I36).

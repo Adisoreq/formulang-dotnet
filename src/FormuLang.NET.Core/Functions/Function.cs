@@ -27,8 +27,11 @@ namespace FormuLang.NET.Core.Functions
         {
             Name = name;
             FunctionType = functionType;
-            Overloads = overloads.ToArray();
+            _overloads = overloads.ToArray();
+            Overloads = _overloads;
         }
+
+        private readonly IFunctionOverload[] _overloads;
 
         public Function(string name, IEnumerable<IFunctionOverload> overloads)
             : this(name, FunctionType.Function, overloads) { }
@@ -52,12 +55,13 @@ namespace FormuLang.NET.Core.Functions
         /// </summary>
         public virtual IValue Invoke(IEnumerable<IValue> parameters, IContext context)
         {
-            IValue[] args = parameters.ToArray();
+            // The arguments of a call of a formula are an array made for the call; the overloads receive them read-only
+            IValue[] args = parameters as IValue[] ?? parameters.ToArray();
 
             if (FunctionType == FunctionType.Procedure && FirstError(args) is IValue procedureError)
                 return procedureError;
 
-            foreach (var overload in Overloads)
+            foreach (IFunctionOverload overload in _overloads)
             {
                 if (overload.Matches(args, context))
                     return overload.Invoke(args, context);
@@ -73,8 +77,16 @@ namespace FormuLang.NET.Core.Functions
             return Value.Error(Errors.ArgumentError($"No overload of \"{Name}\" matches the arguments ({types})."), Name);
         }
 
-        private static IValue? FirstError(IEnumerable<IValue> args)
-            => args.FirstOrDefault(a => a.Type.Base == Types.ErrorName);
+        private static IValue? FirstError(IValue[] args)
+        {
+            foreach (IValue argument in args)
+            {
+                if (argument.Type.Base == Types.ErrorName)
+                    return argument;
+            }
+
+            return null;
+        }
 
         /// <summary>
         /// First Error element of an array argument at a position where some overload requires an element type.

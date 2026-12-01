@@ -96,7 +96,8 @@ namespace FormuLang.NET.Extensions.Stock.Contexts
 
         private void SetSeriesConstants()
         {
-            SetConstant("CANDLES", Series.CandlesValue);
+            StockSeries series = Series;
+            SetContainer(new ComputedConstant("CANDLES", Types.Array, () => series.CandlesValue));
             SetConstant("OPEN", Series.Open);
             SetConstant("HIGH", Series.High);
             SetConstant("LOW", Series.Low);

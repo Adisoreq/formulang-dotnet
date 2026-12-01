@@ -76,7 +76,7 @@ namespace FormuLang.NET.Core.Standards
 
         public static IValue A(IEnumerable<IValue> values) => Value.Array(values, "");
 
-        public static IValue Success() => Value.Error(Errors.Success(), "");
+        public static IValue Success() => Value.Success();
 
         public static IValue ErrorValue(IError error) => Value.Error(error, "");
 
@@ -129,6 +129,9 @@ namespace FormuLang.NET.Core.Standards
         public static double ArrayIndexing(IContext context)
         {
             IObject variables = context.EnvironmentVariables;
+
+            if (variables is Primitives.Object core)
+                return core.TryGetContainer("array_indexing", out Primitives.Container? container) && container.GetValue().Raw is double value ? value : 0;
 
             if (variables.HasKey("array_indexing") && variables.GetProperty("array_indexing").GetValue().Raw is double indexing)
                 return indexing;

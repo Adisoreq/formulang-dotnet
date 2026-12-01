@@ -202,6 +202,8 @@ var hypot = new Function("HYPOT", [/* overloads */]) { SideEffectFree = true };
 
 `IF` receives both branches computed (the Core standard), so the branch that is not selected is computed only for its side effects. In a sequence where every function is side-effect free, the evaluator skips that branch, which gives the same result much faster, e.g. in an indicator that computes its first value differently: `IF(ISNULL(PREV), AVG(...), PREV + ...)`. All Core and Stock functions are side-effect free. A function that is not marked (the default), e.g. one that records diagnostics in the host application, is always called, and so is every function in the same sequence.
 
+Values must not be changed by the host application, neither with `SetValue` nor through the array of an Array value (`value.Raw`): many are shared, e.g. `null`, `true`, `false`, `SUCCESS` and the elements of `CLOSE` in every iteration. The shared `null`, `true`, `false` and `SUCCESS` refuse `SetValue` with an `OPERATION_ERROR`.
+
 An extension standard implements `IStandard` and is registered with `environment.RegisterStandard(standard)`, which adds its identifier to `STANDARDS`, its extended types and its functions.
 
 ## Running single stages

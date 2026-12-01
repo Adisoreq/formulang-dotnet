@@ -23,6 +23,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\FormuLang.NET.Core\FormuLang.NET.Core.csproj" />
     <ProjectReference Include="..\..\src\FormuLang.NET.Abstractions\FormuLang.NET.Abstractions.csproj" />
+    <!-- The formulas of the web preview, in every context type of the Stock standard (EvaluatorDifferentialTests) -->
+    <ProjectReference Include="..\..\src\FormuLang.NET.Extensions.Stock\FormuLang.NET.Extensions.Stock.csproj" />
+    <ProjectReference Include="..\..\samples\WebPreview\WebPreview.csproj" />
   </ItemGroup>
 
 </Project>

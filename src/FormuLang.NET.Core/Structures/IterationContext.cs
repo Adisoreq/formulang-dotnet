@@ -32,6 +32,7 @@ namespace FormuLang.NET.Core.Structures
         private IValue? _historyValue;
         private readonly ContextMemory _memory = new();
         private ReplaceableConstant? _previous;
+        private IValue? _iterationValue;
 
         /// <summary>
         /// Number of iterations (<c>N</c>).
@@ -165,8 +166,16 @@ namespace FormuLang.NET.Core.Structures
         protected override void LoadContextData()
         {
             SetConstant(CountConstant, Value.Number(Count, CountConstant));
-            SetContainer(new ComputedConstant(IterationConstant, Types.Number,
-                () => Value.Number(Iteration + FunctionHelpers.ArrayIndexing(this), IterationConstant)));
+            SetContainer(new ComputedConstant(IterationConstant, Types.Number, () =>
+            {
+                // The same value is read many times in an iteration; @array_indexing may change while it runs
+                double index = Iteration + FunctionHelpers.ArrayIndexing(this);
+
+                if (_iterationValue is { Raw: double known } && known == index)
+                    return _iterationValue;
+
+                return _iterationValue = Value.Number(index, IterationConstant);
+            }));
             SetContainer(_previous = new ReplaceableConstant(PreviousConstant, Previous));
             SetContainer(new ComputedConstant(HistoryConstant, Types.Array,
                 () => _historyValue ??= Value.Array(_history.ToArray(), HistoryConstant)));

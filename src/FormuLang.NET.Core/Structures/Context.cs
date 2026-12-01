@@ -81,6 +81,12 @@ namespace FormuLang.NET.Core.Structures
             if (RefreshesNowOnPreExecute || !HasKey(Structures.Environment.NowConstant))
                 RefreshNow();
 
+            // Nothing to copy if neither the keys of the environment nor the copies changed since the last copying
+            int? revision = (Environment as Primitives.Object)?.Revision;
+
+            if (revision != null && revision == _copiedRevision && _environmentVariables.Revision == _copiesRevision)
+                return;
+
             foreach (string key in Environment.Keys)
             {
                 IContainer container = Environment.GetProperty(key);
@@ -88,7 +94,14 @@ namespace FormuLang.NET.Core.Structures
                 if (container.ContainerType == ContainerType.Variable && !_environmentVariables.HasKey(key))
                     _environmentVariables.InitVariable(key, container.GetValue());
             }
+
+            _copiedRevision = revision;
+            _copiesRevision = _environmentVariables.Revision;
         }
+
+        // Revisions of the environment and of the copies of its variables after the last copying
+        private int? _copiedRevision;
+        private int _copiesRevision = -1;
 
         /// <summary>
         /// Pre-execution step 2: loads the constants and parameters required by the context type, e.g. with
@@ -155,10 +168,13 @@ namespace FormuLang.NET.Core.Structures
         {
             List<string>? variables = null;
 
-            foreach (KeyValuePair<string, Primitives.Container> property in _properties)
+            if (VariableCount > 0)
             {
-                if (property.Value.ContainerType == ContainerType.Variable)
-                    (variables ??= []).Add(property.Key);
+                foreach (KeyValuePair<string, Primitives.Container> property in _properties)
+                {
+                    if (property.Value.ContainerType == ContainerType.Variable)
+                        (variables ??= []).Add(property.Key);
+                }
             }
 
             if (variables != null)
@@ -171,12 +187,14 @@ namespace FormuLang.NET.Core.Structures
 
             foreach (string key in _environmentVariables.Keys)
             {
-                IContainer copy = _environmentVariables.GetProperty(key);
-                IContainer? original = Environment.HasKey(key) ? Environment.GetProperty(key) : null;
+                _environmentVariables.TryGetContainer(key, out Primitives.Container? copy);
+                IContainer? original = Environment is Primitives.Object environment
+                    ? environment.TryGetContainer(key, out Primitives.Container? found) ? found : null
+                    : Environment.HasKey(key) ? Environment.GetProperty(key) : null;
 
                 if (original == null || original.ContainerType != ContainerType.Variable)
                     (removed ??= []).Add(key);
-                else if (!ReferenceEquals(copy.GetValue(), original.GetValue()))
+                else if (!ReferenceEquals(copy!.GetValue(), original.GetValue()))
                     _environmentVariables.SetContainer(new Primitives.Variable(key, original.GetValue()));
             }
 

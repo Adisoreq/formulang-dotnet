@@ -47,10 +47,11 @@ namespace FormuLang.NET.Core.Utils
 
             if (template.ElementType != null)
             {
-                string elementBase = template.ElementType.Base;
                 return value.Raw is IValue[] elements
                     && value.Type.Base == Types.ArrayName
-                    && elements.All(e => e.Type.Base == elementBase || (nullable && e.Type.Base == Types.NullName));
+                    && (value is Value array
+                        ? array.ElementsMatch(template.ElementType.Base, nullable)
+                        : ElementsMatch(elements, template.ElementType.Base, nullable));
             }
 
             if (nullable && value.Type.Base == Types.NullName)
@@ -78,23 +79,41 @@ namespace FormuLang.NET.Core.Utils
         }
 
         /// <summary>
+        /// Whether every element has the base type, or is <c>null</c> when <paramref name="nullable"/>.
+        /// </summary>
+        public static bool ElementsMatch(IValue[] elements, string elementBase, bool nullable)
+        {
+            foreach (IValue element in elements)
+            {
+                string type = element.Type.Base;
+
+                if (type != elementBase && !(nullable && type == Types.NullName))
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// Matches arguments against templates sequentially, left to right. Fails if a required argument is missing,
         /// an argument's type does not satisfy its template, or there are more arguments than the templates accept.
         /// </summary>
         public static bool MatchCollection(IEnumerable<IValue> args, IEnumerable<IArgumentTemplate> template, IEnvironment environment)
         {
-            IValue[] values = args.ToArray();
-            IArgumentTemplate[] templates = template.ToArray();
+            IReadOnlyList<IValue> values = args as IReadOnlyList<IValue> ?? args.ToArray();
+            IReadOnlyList<IArgumentTemplate> templates = template as IReadOnlyList<IArgumentTemplate> ?? template.ToArray();
 
             int a = 0;
 
-            foreach (IArgumentTemplate temp in templates)
+            for (int t = 0; t < templates.Count; t++)
             {
+                IArgumentTemplate temp = templates[t];
+
                 if (temp.Multiple)
                 {
                     int consumed = 0;
 
-                    for (; a < values.Length; a++, consumed++)
+                    for (; a < values.Count; a++, consumed++)
                     {
                         if (!MatchTemplateType(values[a], temp, environment))
                             return false;
@@ -106,7 +125,7 @@ namespace FormuLang.NET.Core.Utils
                     continue;
                 }
 
-                if (a >= values.Length)
+                if (a >= values.Count)
                 {
                     if (!temp.Optional)
                         return false;
@@ -121,7 +140,7 @@ namespace FormuLang.NET.Core.Utils
             }
 
             // Every argument must be consumed
-            return a == values.Length;
+            return a == values.Count;
         }
     }
 }

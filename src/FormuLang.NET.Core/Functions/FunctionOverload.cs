@@ -12,20 +12,32 @@ namespace FormuLang.NET.Core.Functions
     public class FunctionOverload : IFunctionOverload
     {
         private readonly FunctionImplementation _implementation;
+        private readonly IArgumentTemplate[] _template;
 
-        public IEnumerable<IArgumentTemplate> Template { get; }
+        // The base type of every argument of a template of one argument each, of a base type or of any type (null), as
+        // the operators and most functions have; null for a template that needs the general rules
+        private readonly string?[]? _simpleBases;
+        private readonly bool[]? _simpleNullable;
+
+        public IEnumerable<IArgumentTemplate> Template => _template;
 
         /// <param name="template">Parameter positions, in order.</param>
         /// <param name="implementation">Computes the result. Called only with arguments that match <paramref name="template"/>.</param>
         /// <exception cref="ArgumentException">The template breaks the argument collection rules.</exception>
         public FunctionOverload(IEnumerable<IArgumentTemplate> template, FunctionImplementation implementation)
         {
-            Template = template.ToArray();
+            _template = template.ToArray();
             _implementation = implementation;
 
-            var validation = ArgumentUtils.ValidateCollection(Template);
+            var validation = ArgumentUtils.ValidateCollection(_template);
             if (validation.IsFailed())
                 throw new ArgumentException(validation.Message, nameof(template));
+
+            if (_template.All(t => !t.Multiple && !t.Optional && t.ElementType == null && (t.AnyType || !t.Type.HasExtension())))
+            {
+                _simpleBases = _template.Select(t => t.AnyType ? null : t.Type.Base).ToArray();
+                _simpleNullable = _template.Select(t => t.Nullable).ToArray();
+            }
         }
 
         public IValue Invoke(IEnumerable<IValue> parameters, IContext context)
@@ -33,9 +45,34 @@ namespace FormuLang.NET.Core.Functions
             return _implementation(parameters as IReadOnlyList<IValue> ?? parameters.ToArray(), context);
         }
 
+        /// <summary>
+        /// Whether the arguments match the template (docs/implementation/argument_collection_template.md). A template of
+        /// one argument each, of a base type or of any type, is compared without the general rules.
+        /// </summary>
         public bool Matches(IEnumerable<IValue> parameters, IContext context)
         {
-            return ArgumentUtils.MatchCollection(parameters, Template, context.Environment);
+            if (_simpleBases == null)
+                return ArgumentUtils.MatchCollection(parameters, _template, context.Environment);
+
+            IReadOnlyList<IValue> values = parameters as IReadOnlyList<IValue> ?? parameters.ToArray();
+
+            if (values.Count != _simpleBases.Length)
+                return false;
+
+            for (int i = 0; i < _simpleBases.Length; i++)
+            {
+                string? expected = _simpleBases[i];
+
+                if (expected == null)
+                    continue;
+
+                string actual = values[i].Type.Base;
+
+                if (actual != expected && !(_simpleNullable![i] && actual == Primitives.Types.NullName))
+                    return false;
+            }
+
+            return true;
         }
 
         public override string ToString() => $"({ArgumentUtils.PrintCollection(Template)})";

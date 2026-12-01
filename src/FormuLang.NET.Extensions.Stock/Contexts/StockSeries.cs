@@ -1,7 +1,6 @@
 using FormuLang.NET.Abstractions.Primitives;
 using FormuLang.NET.Core.Primitives;
 using FormuLang.NET.Core.Processing;
-using FormuLang.NET.Core.Utils;
 using System.Runtime.CompilerServices;
 
 namespace FormuLang.NET.Extensions.Stock.Contexts
@@ -131,7 +130,13 @@ namespace FormuLang.NET.Extensions.Stock.Contexts
         /// <summary>Length of a candle, in milliseconds, or <c>null</c>.</summary>
         public double? TimeframeLength { get; }
 
-        public IValue CandlesValue { get; private set; } = null!;
+        /// <summary>
+        /// <c>CANDLES</c>: the Objects of the candles, made when they are first read (most formulas read only the series).
+        /// </summary>
+        public IValue CandlesValue => _candlesValue ??= Value.Array(Candles.Select(c => c.ToValue()), "CANDLES");
+
+        private IValue? _candlesValue;
+
         public IValue Open { get; private set; } = null!;
         public IValue High { get; private set; } = null!;
         public IValue Low { get; private set; } = null!;
@@ -182,7 +187,7 @@ namespace FormuLang.NET.Extensions.Stock.Contexts
             }
 
             Candles = candles;
-            CandlesValue = Value.Array(Candles.Select(c => c.ToValue()), "CANDLES");
+            _candlesValue = null;
             Open = Numbers(c => c.Open, "OPEN");
             High = Numbers(c => c.High, "HIGH");
             Low = Numbers(c => c.Low, "LOW");
@@ -210,7 +215,7 @@ namespace FormuLang.NET.Extensions.Stock.Contexts
 
         private Value Numbers(Func<Candle, double?> select, string name)
             => Value.Array(Candles.Select(c => select(c) is double d
-                ? (IValue)Value.Number(d, StringConverter.NumberToString(d))
+                ? (IValue)Value.Number(d)
                 : Value.Null("null")), name);
 
         public bool TryGetStored(string key, out IValue? series) => _stored.TryGetValue(key, out series);

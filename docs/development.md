@@ -115,3 +115,9 @@ dotnet run --project samples/WebPreview
 ```bash
 dotnet test FormuLang.NET.sln
 ```
+
+The time per candle of indicators, a pattern and strategies (the formulas of `bench/run.ts` of FormuLang-TS, so the two libraries can be compared), checked against plain C# implementations; optionally the number of candles and parts of the names of the cases:
+
+```bash
+dotnet run -c Release --project bench/FormuLang.NET.Benchmarks -- 2000 rsi ema
+```

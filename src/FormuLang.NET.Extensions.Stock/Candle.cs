@@ -1,6 +1,5 @@
 using FormuLang.NET.Abstractions.Primitives;
 using FormuLang.NET.Core.Primitives;
-using FormuLang.NET.Core.Utils;
 
 namespace FormuLang.NET.Extensions.Stock
 {
@@ -46,7 +45,7 @@ namespace FormuLang.NET.Extensions.Stock
         /// </summary>
         public IValue ToValue()
         {
-            var obj = new Core.Primitives.Object();
+            var obj = new Core.Primitives.Object(6);
 
             obj.InitVariable("open", Number(Open));
             obj.InitVariable("high", Number(High));
@@ -55,7 +54,7 @@ namespace FormuLang.NET.Extensions.Stock
             obj.InitVariable("volume", Volume is double v ? Number(v) : Value.Null("null"));
             obj.InitVariable("time", Time is double t ? Number(t) : Value.Null("null"));
 
-            return Value.Object(obj, TypeName, "");
+            return new Value(obj, ValueType, "");
         }
 
         /// <summary>
@@ -100,6 +99,10 @@ namespace FormuLang.NET.Extensions.Stock
             return candle.IsValid();
         }
 
-        private static IValue Number(double value) => Value.Number(value, StringConverter.NumberToString(value));
+        // The expression of a Number is formatted when it is first read (most are never shown)
+        private static IValue Number(double value) => Value.Number(value);
+
+        // Types are immutable, so the type of every candle is one instance
+        private static readonly IType ValueType = Types.Of(Types.ObjectName, TypeName);
     }
 }
