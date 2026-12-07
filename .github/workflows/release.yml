@@ -43,6 +43,8 @@ jobs:
           dotnet pack src/FormuLang.NET.Abstractions -c Release --no-build -o artifacts
           dotnet pack src/FormuLang.NET.Core -c Release --no-build -o artifacts
           dotnet pack src/FormuLang.NET.Extensions.Stock -c Release --no-build -o artifacts
+          dotnet pack src/FormuLang.NET.Extensions.Algebra -c Release --no-build -o artifacts
+          dotnet pack src/FormuLang.NET.Extensions.Units -c Release --no-build -o artifacts
 
       - name: Push to nuget.org
         run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate

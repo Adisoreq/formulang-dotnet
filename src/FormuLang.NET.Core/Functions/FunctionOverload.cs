@@ -9,9 +9,17 @@ namespace FormuLang.NET.Core.Functions
     /// <param name="context">Context of the current execution.</param>
     public delegate IValue FunctionImplementation(IReadOnlyList<IValue> parameters, IContext context);
 
+    /// <summary>
+    /// An additional condition of an overload, checked after the arguments match its template: an overload of an
+    /// extension standard that matches only some values of a type (e.g. the <c>SUM</c> of Units matches only an Array of
+    /// quantities). An overload whose condition is not met is not matched, like an overload whose template is not.
+    /// </summary>
+    public delegate bool OverloadGuard(IReadOnlyList<IValue> parameters, IContext context);
+
     public class FunctionOverload : IFunctionOverload
     {
         private readonly FunctionImplementation _implementation;
+        private readonly OverloadGuard? _guard;
         private readonly IArgumentTemplate[] _template;
 
         // The base type of every argument of a template of one argument each, of a base type or of any type (null), as
@@ -25,15 +33,23 @@ namespace FormuLang.NET.Core.Functions
         /// <param name="implementation">Computes the result. Called only with arguments that match <paramref name="template"/>.</param>
         /// <exception cref="ArgumentException">The template breaks the argument collection rules.</exception>
         public FunctionOverload(IEnumerable<IArgumentTemplate> template, FunctionImplementation implementation)
+            : this(template, implementation, null) { }
+
+        /// <param name="template">Parameter positions, in order.</param>
+        /// <param name="implementation">Computes the result. Called only with arguments that match <paramref name="template"/> and <paramref name="guard"/>.</param>
+        /// <param name="guard">Condition checked after the arguments match the template; <c>null</c> for none.</param>
+        /// <exception cref="ArgumentException">The template breaks the argument collection rules.</exception>
+        public FunctionOverload(IEnumerable<IArgumentTemplate> template, FunctionImplementation implementation, OverloadGuard? guard)
         {
             _template = template.ToArray();
             _implementation = implementation;
+            _guard = guard;
 
             var validation = ArgumentUtils.ValidateCollection(_template);
             if (validation.IsFailed())
                 throw new ArgumentException(validation.Message, nameof(template));
 
-            if (_template.All(t => !t.Multiple && !t.Optional && t.ElementType == null && (t.AnyType || !t.Type.HasExtension())))
+            if (_template.All(t => !t.Multiple && !t.Optional && t.ElementType == null && t.Alternatives.Count == 0 && (t.AnyType || !t.Type.HasExtension())))
             {
                 _simpleBases = _template.Select(t => t.AnyType ? null : t.Type.Base).ToArray();
                 _simpleNullable = _template.Select(t => t.Nullable).ToArray();
@@ -50,6 +66,15 @@ namespace FormuLang.NET.Core.Functions
         /// one argument each, of a base type or of any type, is compared without the general rules.
         /// </summary>
         public bool Matches(IEnumerable<IValue> parameters, IContext context)
+        {
+            if (_guard == null)
+                return MatchesTemplate(parameters, context);
+
+            IReadOnlyList<IValue> values = parameters as IReadOnlyList<IValue> ?? parameters.ToArray();
+            return MatchesTemplate(values, context) && _guard(values, context);
+        }
+
+        private bool MatchesTemplate(IEnumerable<IValue> parameters, IContext context)
         {
             if (_simpleBases == null)
                 return ArgumentUtils.MatchCollection(parameters, _template, context.Environment);

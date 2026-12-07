@@ -69,14 +69,14 @@ The script expects a checkout of the standard next to this repository (`../Formu
 
 ## Releasing
 
-The packages `FormuLang.NET.Abstractions`, `FormuLang.NET.Core` and `FormuLang.NET.Extensions.Stock` are published on [nuget.org](https://www.nuget.org/packages?q=FormuLang.NET) by the [Release workflow](../.github/workflows/release.yml) when a version tag is pushed. The [CI workflow](../.github/workflows/ci.yml) builds, tests and packs every push and pull request.
+The packages `FormuLang.NET.Abstractions`, `FormuLang.NET.Core`, `FormuLang.NET.Extensions.Stock`, `FormuLang.NET.Extensions.Algebra` and `FormuLang.NET.Extensions.Units` are published on [nuget.org](https://www.nuget.org/packages?q=FormuLang.NET) by the [Release workflow](../.github/workflows/release.yml) when a version tag is pushed. The [CI workflow](../.github/workflows/ci.yml) builds, tests and packs every push and pull request.
 
 One-time setup: create an API key on nuget.org (scope *Push*, glob pattern `FormuLang.NET.*`) and add it to the repository as the secret `NUGET_API_KEY` (*Settings → Secrets and variables → Actions*). The workflow runs in the `nuget` environment, where you can require an approval before publishing.
 
 A release:
 
 1. Set `<Version>` in [Directory.Build.props](../Directory.Build.props) and move the changes from `[Unreleased]` to a new section of the [CHANGELOG](../CHANGELOG.md).
-2. Check the packages locally: [scripts/pack.ps1](../scripts/pack.ps1) builds the solution in Release, runs the tests and packs the three packages (`.nupkg` and `.snupkg`) into `artifacts`, like the Release workflow. It warns if the version is already tagged or the working tree has uncommitted changes (`-SkipTests` packs without the tests, `-Output` sets another directory).
+2. Check the packages locally: [scripts/pack.ps1](../scripts/pack.ps1) builds the solution in Release, runs the tests and packs the five packages (`.nupkg` and `.snupkg`) into `artifacts`, like the Release workflow. It warns if the version is already tagged or the working tree has uncommitted changes (`-SkipTests` packs without the tests, `-Output` sets another directory).
 
    ```bash
    pwsh scripts/pack.ps1
@@ -96,7 +96,7 @@ The workflow checks that the tag matches `<Version>`, runs the tests, pushes the
 
 ## Extensions
 
-An extension standard (e.g. **Stock**) is implemented in its own project, `FormuLang.NET.Extensions.<Name>`, with its own section in [Conformance](conformance.md). Add the project only when the extension has a first version of its specification in the standard repository; until then keep it in the README as *planned*.
+An extension standard (e.g. **Stock**, **Algebra**, **Units**) is implemented in its own project, `FormuLang.NET.Extensions.<Name>`, with its own section in [Conformance](conformance.md), its own test project, and a line in `scripts/pack.ps1` and the workflows. It changes the Core environment only through its hooks ([Architecture](architecture.md#extension-standards)); the extensions do not reference each other. Add the project only when the extension has a first version of its specification in the standard repository; until then keep it in the README as *planned*.
 
 ## Building and running
 

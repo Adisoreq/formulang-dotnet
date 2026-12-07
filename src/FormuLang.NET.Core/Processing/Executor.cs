@@ -26,7 +26,7 @@ namespace FormuLang.NET.Core.Processing
         private IParser? _parser;
         private IEvaluator _evaluator = new Evaluator();
 
-        // Parser of an environment, kept while the environment has the same functions
+        // Parser of an environment, kept while the functions of the environment do not change (their revision)
         private readonly ConditionalWeakTable<IEnvironment, Tuple<int, IParser>> _parsers = new();
 
         // Contexts whose environment was checked before their first hot execution
@@ -273,7 +273,11 @@ namespace FormuLang.NET.Core.Processing
                 return Fail(cleanUp.Error, formula, context);
 
             // 4. Tokenization
-            ITokenizationResult tokenization = _tokenizer.Tokenize(cleanUp.Result);
+            // Syntax of the extension standards: the unit literals of Units (I38: "/" and "^" of a unit suffix only
+            // where the clean-up removed nothing)
+            ITokenizationResult tokenization = environment.HasSyntax(SyntaxFeature.UnitLiterals)
+                ? _tokenizer.Tokenize(cleanUp.Result, new TokenizationOptions(true, positions == null ? null : positions.Follows))
+                : _tokenizer.Tokenize(cleanUp.Result);
             if (tokenization.Error.IsFailed())
                 return Fail(tokenization.Error, formula, context);
 
@@ -289,7 +293,7 @@ namespace FormuLang.NET.Core.Processing
             if (metadata.Position is SourcePosition position)
                 warnings.AddRange(Warnings.MetadataWarnings(metadata.Metadata, position, context));
 
-            return new PreparedFormula(formula, parsing, metadata.Metadata, Warnings.Sort(warnings), environment, FunctionCount(environment));
+            return new PreparedFormula(formula, parsing, metadata.Metadata, Warnings.Sort(warnings), environment, FunctionsRevision(environment));
         }
 
         /// <summary>
@@ -374,18 +378,22 @@ namespace FormuLang.NET.Core.Processing
             if (_parser != null)
                 return _parser;
 
-            int count = FunctionCount(environment);
+            int revision = FunctionsRevision(environment);
 
-            if (_parsers.TryGetValue(environment, out var cached) && cached.Item1 == count)
+            if (_parsers.TryGetValue(environment, out var cached) && cached.Item1 == revision)
                 return cached.Item2;
 
             Parser parser = Parser.ForEnvironment(environment);
-            _parsers.AddOrUpdate(environment, Tuple.Create(count, (IParser)parser));
+            _parsers.AddOrUpdate(environment, Tuple.Create(revision, (IParser)parser));
             return parser;
         }
 
-        internal static int FunctionCount(IEnvironment environment)
-            => environment is Structures.Environment core ? core.FunctionCount : environment.Functions.Count();
+        /// <summary>
+        /// The revision of the functions of an environment (<see cref="IEnvironment.FunctionsRevision"/>), read directly
+        /// from the Core environment.
+        /// </summary>
+        internal static int FunctionsRevision(IEnvironment environment)
+            => environment is Structures.Environment core ? core.FunctionsRevision : environment.FunctionsRevision;
 
         /// <summary>
         /// Stages 6-7: evaluation and finalization; the writes to the memory are applied if the result is not an Error.
@@ -420,7 +428,7 @@ namespace FormuLang.NET.Core.Processing
                 if (token.Line is not int line || token.Column is not int column || positions.At(line, column) is not SourcePosition position)
                     return token;
 
-                return new Token(token.Type, token.Value, position.Line, position.Column);
+                return new Token(token.Type, token.Value, position.Line, position.Column, token.Unit);
             }).ToArray();
     }
 
@@ -433,7 +441,7 @@ namespace FormuLang.NET.Core.Processing
     public sealed class PreparedFormula : IPreparedFormula
     {
         private readonly IEnvironment? _environment;
-        private readonly int _functionCount;
+        private readonly int _functionsRevision;
 
         public string Formula { get; }
 
@@ -464,14 +472,14 @@ namespace FormuLang.NET.Core.Processing
         public bool Successful => Error.IsSuccess();
 
         internal PreparedFormula(string formula, IParsingResult parsing, IValue metadata, IReadOnlyList<IWarning> warnings,
-            IEnvironment environment, int functionCount)
+            IEnvironment environment, int functionsRevision)
         {
             Formula = formula;
             Parsing = parsing;
             Metadata = metadata;
             Warnings = warnings;
             _environment = environment;
-            _functionCount = functionCount;
+            _functionsRevision = functionsRevision;
         }
 
         private PreparedFormula(string formula, ExecutionResult failure)
@@ -489,7 +497,7 @@ namespace FormuLang.NET.Core.Processing
         /// Whether the formula can be evaluated in an environment without being prepared again.
         /// </summary>
         public bool IsPreparedFor(IEnvironment environment)
-            => Failure == null && ReferenceEquals(environment, _environment) && Executor.FunctionCount(environment) == _functionCount;
+            => Failure == null && ReferenceEquals(environment, _environment) && Executor.FunctionsRevision(environment) == _functionsRevision;
     }
 
     public sealed class ExecutionResult : IExecutionResult

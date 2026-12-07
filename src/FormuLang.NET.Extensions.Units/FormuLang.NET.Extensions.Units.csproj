@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Description>Units standard (units-1.0) of FormuLang.NET: numbers with units of measure, unit literals (250cm, 100km/h), conversions, temperatures, custom units, QTY, CONVERT and EQUIV.</Description>
+    <PackageTags>$(PackageTags);units;units-of-measure;unit-conversion</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FormuLang.NET.Extensions.Units.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FormuLang.NET.Abstractions\FormuLang.NET.Abstractions.csproj" />
+    <ProjectReference Include="..\FormuLang.NET.Core\FormuLang.NET.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -10,7 +10,27 @@ All notable changes of **FormuLang.NET**. The format is based on [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-07
+
+**Supported standards:** `core-1.3`, `stock-1.3`, and the new extension standards `algebra-1.0` and `units-1.0` ([`Adisoreq/FormuLang@f20abbd`](https://github.com/Adisoreq/FormuLang/tree/f20abbd)). A formula whose result is a value without Algebra and Units gives the same value with them. The choices that the standards leave open are the same as in FormuLang-TS 1.4.0 ([Conformance](docs/conformance.md#implementation-choices), I38 - I46), and so is the known deviation D5.
+
 Faster execution of formulas run for every candle or element; the results, the errors, the memory and the order of side effects are the same as in `1.3.0` (the optimizations of FormuLang-TS `7556359`).
+
+### Added — Algebra and Units
+
+- `FormuLang.NET.Extensions.Algebra` (new package): the Algebra standard (`RegisterAlgebra`, `AlgebraStandard`): the element-wise arithmetic of Arrays with `+`, `-`, `*`, `/` and the unary `-` (`[1, 2] * [3, 4]` is `[3, 8]`; `Elementwise`), and `ZEROS`, `IDENTITY`, `SHAPE`, `ISVEC`, `ISMAT`, `COLUMN`, `DOT`, `CROSS`, `NORM`, `NORMALIZE`, `MATMUL`, `TRANSPOSE`, `TRACE`, `DET`, `INVERSE`, `SOLVE` (`AlgebraFunctions`), with the elimination of the standard step by step (`Elimination.Eliminate`, `BackSubstitute`).
+- `FormuLang.NET.Extensions.Units` (new package): the Units standard (`RegisterUnits`, `UnitsStandard`): the type `Units.Quantity` (`Quantities`), unit literals (`250cm`, `100km/h`, `9.81m/s^2`), dimensions carried through `*`, `/` and `^` (`100km / 2h` is `50km/h`), the conversion of the standard (`Conversion`), temperatures, the overloads of `ADD`, `SUB`, `MUL`, `DIV`, `NEG`, `ABS`, `ROUND`, `POW`, `SQRT`, `LES`, `LEQ`, `GRE`, `GEQ`, `MIN`, `MAX`, `SUM`, `AVG` (`Arithmetic`), the functions `QTY`, `CONVERT`, `ISQTY`, `COMPATIBLE`, `EQUIV`, the custom units of the host application (`CUSTOM_UNITS` with its environment check, `CustomUnits`) and the warning `QUANTITY_EQUALITY`. The catalog (`Catalog`), `UnitSystem` and `UnitExpression` are public.
+- Overloads added by extension standards: `Environment.ExtendFunction(name, overloads)` adds overloads to a function of one environment, checked after the overloads it has. `Environment.FunctionsRevision` (`IEnvironment.FunctionsRevision`, a default interface member) changes with every registered or extended function, so prepared formulas, the parsers of the executor and compiled sequences are prepared again.
+- Syntax added by extension standards: `Environment.EnableSyntax` / `HasSyntax` (`IEnvironment.HasSyntax`, `SyntaxFeature.UnitLiterals`), `TokenizationOptions` (`UnitSuffixes`, `Follows`) for `ITokenizer.Tokenize(expression, options)` and `Tokenizer.Tokenize`, `IToken.Unit`, `CallNode.Literal` (the literal a call was written as), `CleanUpPositions.Follows`. All new interface members have default implementations, so existing implementations still compile.
+- Extension hooks: `Environment.RegisterEnvironmentCheck` (`EnvironmentCheck`), `Environment.RegisterWarningCheck` (`WarningCheck`); `FunctionOverload` with an `OverloadGuard` (an overload that matches only some values of its types); `ArgumentTemplate.OneOf` and `IArgumentTemplate.Alternatives` (several base types, e.g. `<Units.Quantity | Number | Text | Null>`).
+- The conformance tests are synced with `Adisoreq/FormuLang@f20abbd` (`algebra/algebra.json`, `units/units.json`): all 729 cases pass, except the known deviations D4 and D5 (`units.arithmetic.010` expects `30cm * 2m` to be `60cm^2`, the algorithm gives `6000cm^2`). The Core and Stock cases also run with Algebra and Units (`ExtensionsConformanceTests`).
+- Tests of the examples of Algebra and Units ported from FormuLang-TS 1.4.0 (`AlgebraTests`, `UnitsTests`) and of the hooks (`ExtensionHooksTests`).
+- CalculatorCLI and WebPreview register Algebra and Units: the examples `vectors.fl` and `units.fl` (CalculatorCLI) and _Vectors and matrices_ and _Units of measure_ (WebPreview, Default Context); the editor highlights unit literals.
+
+### Changed — Algebra and Units
+
+- A syntax error of a formula with a number directly followed by a letter (`250cm` without Units) has the message of `core-1.3` that names `units-1.0`; the code is still `SYNTAX_ERROR` (I40).
+- `Environment.FunctionCount` is obsolete: use `FunctionsRevision`, which also changes when a function is extended.
 
 ### Changed
 

@@ -44,6 +44,26 @@ namespace FormuLang.NET.Core.Processing
             SourcePosition last = positions[^1];
             return new SourcePosition(last.Line, last.Column + 1);
         }
+
+        /// <summary>
+        /// Whether the character at <paramref name="column"/> (from 1) of the cleaned <paramref name="line"/> directly
+        /// follows the character before it in the original formula: the clean-up removed no white space or comment
+        /// between them (the <c>/</c> and <c>^</c> of a unit literal, since <c>1.4.0</c>).
+        /// </summary>
+        public bool Follows(int line, int column)
+        {
+            if (line < 1 || line > _lines.Count || column < 2)
+                return false;
+
+            SourcePosition[] positions = _lines[line - 1];
+
+            if (column > positions.Length)
+                return false;
+
+            SourcePosition previous = positions[column - 2];
+            SourcePosition current = positions[column - 1];
+            return previous.Line == current.Line && current.Column - previous.Column <= 1;
+        }
     }
 
     /// <summary>

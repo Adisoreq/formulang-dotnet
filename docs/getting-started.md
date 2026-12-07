@@ -1,7 +1,7 @@
 # Getting started
 
 > [!NOTE]
-> FormuLang.NET `1.3` implements the standards `core-1.3` and `stock-1.3` (and so `core-1.0` - `core-1.2` and `stock-1.0` - `stock-1.2`, with which they are backward compatible), and the formula models of the standard. Within `1.x` the public API changes only in a backward-compatible way.
+> FormuLang.NET `1.4` implements the standards `core-1.3` and `stock-1.3` (and so `core-1.0` - `core-1.2` and `stock-1.0` - `stock-1.2`, with which they are backward compatible), the extension standards `algebra-1.0` and `units-1.0`, and the formula models of the standard. Within `1.x` the public API changes only in a backward-compatible way.
 
 ## Requirements
 
@@ -19,6 +19,16 @@ For the Stock standard (candles, indicators, patterns, strategies):
 dotnet add package FormuLang.NET.Extensions.Stock
 ```
 
+For the Algebra standard (vectors and matrices) and the Units standard (units of measure):
+
+```bash
+dotnet add package FormuLang.NET.Extensions.Algebra
+```
+
+```bash
+dotnet add package FormuLang.NET.Extensions.Units
+```
+
 ## Building from source
 
 ```bash
@@ -31,7 +41,7 @@ dotnet build FormuLang.NET.sln
 
 ## CalculatorCLI
 
-[CalculatorCLI](../samples/CalculatorCLI) executes a formula in a Core environment with the Stock standard (`CANDLE`, `IS_BULLISH`, `IS_BEARISH`) and prints the result, or the error that stopped the execution. Text literals may contain Unicode characters.
+[CalculatorCLI](../samples/CalculatorCLI) executes a formula in a Core environment with the Stock, Algebra and Units standards (`CANDLE`, `DOT`, `SOLVE`, `250cm`, `CONVERT`, ...) and prints the result, or the error that stopped the execution. Text literals may contain Unicode characters.
 
 ```bash
 dotnet run --project samples/CalculatorCLI -- "2 + 2 * 2"
@@ -41,13 +51,13 @@ dotnet run --project samples/CalculatorCLI -- "2 + 2 * 2"
 dotnet run --project samples/CalculatorCLI -- -f samples/CalculatorCLI/examples/statistics.fl
 ```
 
-More examples: [time.fl](../samples/CalculatorCLI/examples/time.fl) (time functions), [text.fl](../samples/CalculatorCLI/examples/text.fl) (Unicode texts and `FORMAT`), [candles.fl](../samples/CalculatorCLI/examples/candles.fl) (candles and scoped comments).
+More examples: [time.fl](../samples/CalculatorCLI/examples/time.fl) (time functions), [text.fl](../samples/CalculatorCLI/examples/text.fl) (Unicode texts and `FORMAT`), [candles.fl](../samples/CalculatorCLI/examples/candles.fl) (candles and scoped comments), [vectors.fl](../samples/CalculatorCLI/examples/vectors.fl) (Algebra), [units.fl](../samples/CalculatorCLI/examples/units.fl) (Units).
 
 Without arguments it starts an interactive mode: type a formula (it may have several lines) and press Enter on an empty line to execute it. A formula can also be piped through the standard input. The exit code is `0` on success and `1` when the execution was aborted by an error.
 
 ## WebPreview
 
-[WebPreview](../samples/WebPreview) is a Blazor WebAssembly editor that executes formulas of the Core and Stock standards in the browser, in every context type: frames played as time passes for the Time Context, and a candlestick chart for the Stock contexts.
+[WebPreview](../samples/WebPreview) is a Blazor WebAssembly editor that executes formulas of the Core, Stock, Algebra and Units standards in the browser, in every context type: frames played as time passes for the Time Context, and a candlestick chart for the Stock contexts.
 
 ```bash
 dotnet run --project samples/WebPreview
@@ -204,7 +214,28 @@ var hypot = new Function("HYPOT", [/* overloads */]) { SideEffectFree = true };
 
 Values must not be changed by the host application, neither with `SetValue` nor through the array of an Array value (`value.Raw`): many are shared, e.g. `null`, `true`, `false`, `SUCCESS` and the elements of `CLOSE` in every iteration. The shared `null`, `true`, `false` and `SUCCESS` refuse `SetValue` with an `OPERATION_ERROR`.
 
-An extension standard implements `IStandard` and is registered with `environment.RegisterStandard(standard)`, which adds its identifier to `STANDARDS`, its extended types and its functions.
+An extension standard implements `IStandard` and is registered with `environment.RegisterStandard(standard)`, which adds its identifier to `STANDARDS`, its extended types and its functions. It can also add overloads to the functions it requires (`Environment.ExtendFunction`, checked after their overloads, in this environment only), syntax (`EnableSyntax`), environment checks (`RegisterEnvironmentCheck`) and warnings (`RegisterWarningCheck`), as Algebra and Units do ([Architecture](architecture.md#extension-standards)).
+
+## The Algebra and Units extensions
+
+```csharp
+using FormuLang.NET.Extensions.Algebra;
+using FormuLang.NET.Extensions.Units;
+
+var environment = Environment.Create();
+environment.RegisterAlgebra();   // element-wise + - * /, ZEROS, DOT, MATMUL, DET, INVERSE, SOLVE, ..., algebra-1.0
+environment.RegisterUnits();     // Units.Quantity, 250cm, QTY, CONVERT, EQUIV, CUSTOM_UNITS, ..., units-1.0
+
+var executor = Executor.Create();
+executor.Execute("SOLVE([[2, 1], [1, 3]], [3, 5])", environment).Value;    // [0.8, 1.4]
+executor.Execute("$time = 1h + 30min\n120km / $time", environment).Value;  // { value: 80, unit: "km/h" }
+
+// Units of the host application: an Array of Objects in the environment constant CUSTOM_UNITS,
+// e.g. { symbol: "EUR" } and { symbol: "PLN", unit: "EUR", factor: 0.23 }
+environment.SetConstant(UnitsStandard.CustomUnitsConstant, Value.Array(customUnits, ""));
+```
+
+Both standards add overloads to the Core functions only for arguments that matched no overload before, so a formula that gives a value without them gives the same value with them. A unit literal (`250cm`) is read only in an environment with Units; without it, it is a `SYNTAX_ERROR` whose message names `units-1.0`. A custom unit that does not meet the rules is an `ENVIRONMENT_ERROR` of the validation before the execution.
 
 ## Running single stages
 

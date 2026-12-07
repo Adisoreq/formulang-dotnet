@@ -23,9 +23,33 @@ namespace FormuLang.NET.Core.Functions
         /// </summary>
         public bool Nullable { get; init; }
 
+        /// <summary>
+        /// Other types the argument may have besides <see cref="Type"/> (see <see cref="OneOf"/>). Empty by default.
+        /// </summary>
+        public IReadOnlyList<IType> Alternatives { get => _alternatives ?? []; init => _alternatives = value; }
+
+        private readonly IReadOnlyList<IType>? _alternatives;
+
         public ArgumentTemplate()
         {
             Type = Types.Undefined;
+        }
+
+        /// <summary>
+        /// An argument of one of several types, e.g. <c>OneOf("a", [quantity, Types.Number, Types.Text], nullable: true)</c>
+        /// for <c>a &lt;Units.Quantity | Number | Text | Null&gt;</c>.
+        /// </summary>
+        /// <exception cref="ArgumentException">No type is given.</exception>
+        public static ArgumentTemplate OneOf(string name, IReadOnlyList<IType> types, bool optional = false, bool multiple = false, bool nullable = false)
+        {
+            if (types.Count == 0)
+                throw new ArgumentException("An argument template needs a type.", nameof(types));
+
+            return new()
+            {
+                Name = name, Type = types[0], Alternatives = types.Skip(1).ToArray(),
+                Optional = optional, Multiple = multiple, Nullable = nullable,
+            };
         }
 
         public static ArgumentTemplate Of(string name, IType type, bool optional = false, bool multiple = false, bool nullable = false)
@@ -46,7 +70,7 @@ namespace FormuLang.NET.Core.Functions
             string orNull = Nullable ? $" | {Types.NullName}" : "";
             string typeStr = AnyType ? "Any"
                 : ElementType != null ? $"Array<{ElementType.Base}{orNull}>"
-                : (Type.HasExtension() ? Type.Extended! : Type.Base) + orNull;
+                : string.Join(" | ", new[] { Type }.Concat(Alternatives).Select(t => t.HasExtension() ? t.Extended! : t.Base)) + orNull;
 
             string mul = Multiple ? "..." : "";
             string opt = Optional ? "?" : "";

@@ -57,9 +57,21 @@ namespace FormuLang.NET.Core.Utils
             if (nullable && value.Type.Base == Types.NullName)
                 return true;
 
-            IType valueType = value.Type;
-            IType templateType = template.Type;
+            if (MatchType(value.Type, template.Type, environment))
+                return true;
 
+            // Since 1.4.0 a template may have several types (ArgumentTemplate.OneOf)
+            foreach (IType alternative in template.Alternatives)
+            {
+                if (MatchType(value.Type, alternative, environment))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static bool MatchType(IType valueType, IType templateType, IEnvironment environment)
+        {
             // Template without an extended type: base types must match.
             // Every extended type derives from Object, so it matches an Object template.
             if (!templateType.HasExtension())

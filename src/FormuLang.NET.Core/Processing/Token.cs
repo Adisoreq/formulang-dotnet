@@ -19,12 +19,18 @@ namespace FormuLang.NET.Core.Processing
         /// </summary>
         public int? Column { get; }
 
-        internal Token(TokenType type, string value, int? line = null, int? column = null)
+        /// <summary>
+        /// The unit suffix of a Number token (a unit literal of the Units standard), e.g. <c>cm</c> of <c>250cm</c>.
+        /// </summary>
+        public string? Unit { get; }
+
+        internal Token(TokenType type, string value, int? line = null, int? column = null, string? unit = null)
         {
             Type = type;
             Value = value;
             Line = line;
             Column = column;
+            Unit = unit;
         }
 
         private string DisplayValue => 
@@ -34,7 +40,7 @@ namespace FormuLang.NET.Core.Processing
 
         public override string ToString()
         {
-            return $"({Type}: '{DisplayValue}')";
+            return Unit == null ? $"({Type}: '{DisplayValue}')" : $"({Type}: '{DisplayValue}' '{Unit}')";
         }
     }
 }

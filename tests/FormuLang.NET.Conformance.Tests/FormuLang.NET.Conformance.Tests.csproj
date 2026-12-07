@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FormuLang.NET.Extensions.Stock\FormuLang.NET.Extensions.Stock.csproj" />
+    <ProjectReference Include="..\..\src\FormuLang.NET.Extensions.Algebra\FormuLang.NET.Extensions.Algebra.csproj" />
+    <ProjectReference Include="..\..\src\FormuLang.NET.Extensions.Units\FormuLang.NET.Extensions.Units.csproj" />
   </ItemGroup>
 
   <!-- Language-independent test cases of the standard (copied by scripts/sync-conformance.ps1) -->

@@ -3,6 +3,8 @@ using FormuLang.NET.Abstractions.Primitives;
 using FormuLang.NET.Abstractions.Structures;
 using FormuLang.NET.Core.Primitives;
 using FormuLang.NET.Core.Utils;
+using FlFunction = FormuLang.NET.Core.Functions.Function;
+using FlProcedure = FormuLang.NET.Core.Functions.Procedure;
 
 namespace FormuLang.NET.Core.Structures
 {
@@ -163,12 +165,89 @@ namespace FormuLang.NET.Core.Structures
         {
             if (!_functions.TryAdd(function.Name, function))
                 throw new InvalidOperationException($"Function \"{function.Name}\" is already defined.");
+
+            FunctionsRevision++;
         }
 
         /// <summary>
-        /// Number of the named functions and procedures; a prepared formula is prepared again when it changes.
+        /// Adds overloads to a function of this environment, e.g. the overloads that an extension standard adds to a
+        /// function of a standard it requires (docs/standards/README.md, "Overloads added by extension standards"). They
+        /// are checked after the overloads the function has, so they only match arguments that matched no overload
+        /// before. The function is replaced in this environment only; other environments keep theirs.
+        /// Formulas prepared before are prepared again for their next execution (<see cref="FunctionsRevision"/>).
         /// </summary>
+        /// <returns>The function before the overloads were added.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// The function is not defined, or is not a <see cref="FlFunction"/> or a <see cref="FlProcedure"/> itself (a derived
+        /// class, e.g. <c>AND</c> with its short circuit, cannot be rebuilt).
+        /// </exception>
+        public IFunction ExtendFunction(string name, IEnumerable<IFunctionOverload> overloads)
+        {
+            IFunction? original = _functions.GetValueOrDefault(name);
+
+            IFunctionOverload[] all = original is FlFunction existing
+                ? [.. existing.Overloads, .. overloads]
+                : [];
+
+            FlFunction extended = original switch
+            {
+                null => throw new InvalidOperationException($"Function \"{name}\" is not defined."),
+                FlProcedure procedure when procedure.GetType() == typeof(FlProcedure)
+                    => new FlProcedure(name, procedure.ParameterCount, procedure.TakesVariable, all)
+                    {
+                        WritesMemoryOnly = procedure.WritesMemoryOnly,
+                        SideEffectFree = procedure.SideEffectFree,
+                    },
+                FlFunction function when function.GetType() == typeof(FlFunction)
+                    => new FlFunction(name, function.FunctionType, all) { SideEffectFree = function.SideEffectFree },
+                _ => throw new InvalidOperationException($"Function \"{name}\" cannot be extended: it is not a Function or a Procedure."),
+            };
+
+            _functions[name] = extended;
+            FunctionsRevision++;
+            return original;
+        }
+
+        /// <summary>
+        /// Changes every time a function is registered or extended; a prepared formula and a compiled sequence are
+        /// prepared again when it changes.
+        /// </summary>
+        public int FunctionsRevision { get; private set; }
+
+        /// <summary>
+        /// Number of the named functions and procedures.
+        /// </summary>
+        [Obsolete("Use FunctionsRevision, which also changes when a function is extended (ExtendFunction).")]
         public int FunctionCount => _functions.Count;
+
+        private readonly HashSet<string> _syntax = new(StringComparer.Ordinal);
+        private readonly List<Processing.EnvironmentCheck> _environmentChecks = [];
+        private readonly List<Processing.WarningCheck> _warningChecks = [];
+
+        /// <summary>
+        /// Enables a syntax added by an extension standard (<see cref="Abstractions.Processing.SyntaxFeature"/>), e.g. the
+        /// unit literals of Units. Done by the registration of the standard.
+        /// </summary>
+        public void EnableSyntax(string feature) => _syntax.Add(feature);
+
+        public bool HasSyntax(string feature) => _syntax.Contains(feature);
+
+        /// <summary>
+        /// Adds a check of the environment of an extension standard (e.g. the <c>CUSTOM_UNITS</c> of Units) to the Core
+        /// environment checks of the validation (docs/standards/core/semantics/validation.md#environment-checks).
+        /// </summary>
+        public void RegisterEnvironmentCheck(Processing.EnvironmentCheck check) => _environmentChecks.Add(check);
+
+        /// <summary>The checks added by <see cref="RegisterEnvironmentCheck"/>, in their order.</summary>
+        public IReadOnlyList<Processing.EnvironmentCheck> EnvironmentChecks => _environmentChecks;
+
+        /// <summary>
+        /// Adds a warning of an extension standard (e.g. <c>QUANTITY_EQUALITY</c> of Units), checked for every sequence.
+        /// </summary>
+        public void RegisterWarningCheck(Processing.WarningCheck check) => _warningChecks.Add(check);
+
+        /// <summary>The checks added by <see cref="RegisterWarningCheck"/>, in their order.</summary>
+        public IReadOnlyList<Processing.WarningCheck> WarningChecks => _warningChecks;
 
         private readonly Dictionary<string, Processing.MetadataChecker> _metadataCheckers = new(StringComparer.Ordinal);
 

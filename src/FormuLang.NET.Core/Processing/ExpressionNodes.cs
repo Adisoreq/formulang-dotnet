@@ -1,4 +1,4 @@
-using FormuLang.NET.Abstractions.Primitives;
+﻿using FormuLang.NET.Abstractions.Primitives;
 using FormuLang.NET.Abstractions.Processing;
 using FormuLang.NET.Core.Primitives;
 
@@ -52,9 +52,20 @@ namespace FormuLang.NET.Core.Processing
     }
 
     /// <summary>Function or procedure call, e.g. <c>ADD(POW($a,2),POW($b,2))</c>.</summary>
-    public sealed class CallNode(string name, IReadOnlyList<ExpressionNode> arguments) : ExpressionNode
+    /// <param name="literal">
+    /// The literal that the call was written as, if the parser translated a literal into the call: e.g. <c>250cm</c> for
+    /// <c>QTY(250, "cm")</c> (the unit literals of Units); <c>null</c> for a call written as a call or an operator.
+    /// </param>
+    public sealed class CallNode(string name, IReadOnlyList<ExpressionNode> arguments, string? literal) : ExpressionNode
     {
+        public CallNode(string name, IReadOnlyList<ExpressionNode> arguments) : this(name, arguments, null) { }
+
         public string Name { get; } = name;
+
+        /// <summary>
+        /// The literal that the call was written as (<c>250cm</c> for <c>QTY(250, "cm")</c>), or <c>null</c>.
+        /// </summary>
+        public string? Literal { get; } = literal;
         public override IReadOnlyList<ExpressionNode> Children { get; } = arguments;
         public override string Key { get; } = $"{name}({string.Join(",", arguments.Select(a => a.Key))})";
         public override ExpressionKind Kind => ExpressionKind.FunctionCall;

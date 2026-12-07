@@ -35,6 +35,7 @@ Console.WriteLine(result.Successful ? result.ToString() : result.Error.ToString(
 - Validation that reports every problem at once, with line and column.
 - Metadata blocks `<@ { ... } @>`, warnings of the preparation (`UNUSED_VALUE`, `CONTINUED_LINE`, `METADATA_TYPE`, `METADATA_CONTEXT`), prepared formulas for hot executions (`Executor.Prepare`, `Evaluate`) and resumed iterations (`ResumeIterations`, `IterationContext.SaveState`).
 - Parameter specifications read from the metadata and their normalization (`FormuLang.NET.Core.Model`).
+- Hooks for extension standards: overloads added to the Core functions (`Environment.ExtendFunction`, `OverloadGuard`, `ArgumentTemplate.OneOf`), syntax (`EnableSyntax`, the unit literals of Units), environment checks and warnings. Used by [FormuLang.NET.Extensions.Algebra](https://www.nuget.org/packages/FormuLang.NET.Extensions.Algebra) and [FormuLang.NET.Extensions.Units](https://www.nuget.org/packages/FormuLang.NET.Extensions.Units).
 
 ## Links
 

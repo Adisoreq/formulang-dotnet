@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using FormuLang.NET.Abstractions.Functions;
 using FormuLang.NET.Abstractions.Primitives;
 using FormuLang.NET.Abstractions.Processing;
@@ -92,23 +92,27 @@ namespace FormuLang.NET.Core.Processing
         //   the values kept per node, and the writes to the memory are tracked per call, so the writes of the nodes that
         //   are not on the selected path are discarded.
         //
-        // The functions defined when a sequence is compiled are resolved once (a function of an environment cannot be
-        // replaced or removed); a function that is not defined yet is looked up in every call.
+        // The functions defined when a sequence is compiled are resolved once (a function cannot be redefined; an
+        // extension standard that adds overloads changes the revision of the functions of the environment, so the
+        // sequence is compiled again); a function that is not defined yet is looked up in every call.
 
-        private sealed record CompiledSequence(IEnvironment Environment, bool FormulaSequence, Run Run);
+        private sealed record CompiledSequence(IEnvironment Environment, int Revision, bool FormulaSequence, Run Run);
 
         private static readonly ConditionalWeakTable<Sequence, CompiledSequence> CompiledSequences = new();
 
         internal static Run Compiled(Sequence sequence, IEnvironment environment, bool formulaSequence)
         {
+            int revision = Executor.FunctionsRevision(environment);
+
             if (CompiledSequences.TryGetValue(sequence, out CompiledSequence? known)
-                && ReferenceEquals(known.Environment, environment) && known.FormulaSequence == formulaSequence)
+                && ReferenceEquals(known.Environment, environment) && known.Revision == revision
+                && known.FormulaSequence == formulaSequence)
             {
                 return known.Run;
             }
 
             Run run = Compile(sequence, environment, formulaSequence);
-            CompiledSequences.AddOrUpdate(sequence, new CompiledSequence(environment, formulaSequence, run));
+            CompiledSequences.AddOrUpdate(sequence, new CompiledSequence(environment, revision, formulaSequence, run));
             return run;
         }
 

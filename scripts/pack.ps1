@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     Does locally what the Release workflow (.github/workflows/release.yml) does before it publishes: builds the
-    solution in Release, runs the tests, and packs FormuLang.NET.Abstractions, FormuLang.NET.Core and
-    FormuLang.NET.Extensions.Stock into the output directory. The version comes from <Version> in
+    solution in Release, runs the tests, and packs FormuLang.NET.Abstractions, FormuLang.NET.Core,
+    FormuLang.NET.Extensions.Stock, FormuLang.NET.Extensions.Algebra and FormuLang.NET.Extensions.Units into the output
+    directory. The version comes from <Version> in
     Directory.Build.props. Nothing is published: push the packages with `dotnet nuget push`, or push a version tag
     and let the Release workflow do it (docs/development.md, "Releasing").
 
@@ -31,7 +32,7 @@ Set-StrictMode -Version Latest
 
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $solution = Join-Path $root 'FormuLang.NET.sln'
-$projects = 'FormuLang.NET.Abstractions', 'FormuLang.NET.Core', 'FormuLang.NET.Extensions.Stock'
+$projects = 'FormuLang.NET.Abstractions', 'FormuLang.NET.Core', 'FormuLang.NET.Extensions.Stock', 'FormuLang.NET.Extensions.Algebra', 'FormuLang.NET.Extensions.Units'
 
 function Invoke-Step([string] $title, [scriptblock] $command) {
     Write-Host "`n==> $title" -ForegroundColor Cyan

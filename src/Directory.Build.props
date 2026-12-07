@@ -2,7 +2,8 @@
 
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
-  <!-- NuGet packages of the library: FormuLang.NET.Abstractions, FormuLang.NET.Core, FormuLang.NET.Extensions.Stock -->
+  <!-- NuGet packages of the library: FormuLang.NET.Abstractions, FormuLang.NET.Core, FormuLang.NET.Extensions.Stock,
+       FormuLang.NET.Extensions.Algebra, FormuLang.NET.Extensions.Units -->
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>

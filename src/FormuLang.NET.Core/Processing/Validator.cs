@@ -82,6 +82,13 @@ namespace FormuLang.NET.Core.Processing
             CheckVariable(environment, SerializationOptions.SplitObjectName, Types.BooleanName, errors);
             CheckVariable(environment, SerializationOptions.IncludeObjectClassName, Types.BooleanName, errors);
             CheckWholeNumberVariable(environment, SerializationOptions.MaxArrayPreviewName, errors);
+
+            // The checks of the extension standards (Environment.RegisterEnvironmentCheck)
+            if (environment is Structures.Environment core)
+            {
+                foreach (EnvironmentCheck check in core.EnvironmentChecks)
+                    check(environment, errors.Add);
+            }
         }
 
         private static void CheckBooleanConstant(IEnvironment environment, string name, bool expected, List<IError> errors)

@@ -47,9 +47,10 @@ namespace FormuLang.NET.Core.Processing
 
         public ParsingResult Parse(IEnumerable<IToken> tokens)
         {
+            IToken[] all = tokens.ToArray();
+
             try
             {
-                IToken[] all = tokens.ToArray();
                 List<SequenceTokens> split = SplitIntoSequences(all);
                 var sequences = new List<Sequence>(split.Count);
                 var starts = new List<SequenceStart>(split.Count);
@@ -76,8 +77,43 @@ namespace FormuLang.NET.Core.Processing
             }
             catch (ParseException ex)
             {
-                return ParsingResult.Failed(Errors.SyntaxError(ex.Message));
+                return ParsingResult.Failed(Errors.SyntaxError(UnitLiteralMessage(all) ?? ex.Message));
             }
+        }
+
+        /// <summary>The function that a unit literal calls (Units).</summary>
+        private const string UnitLiteralFunction = "QTY";
+
+        /// <summary>
+        /// The message of a syntax error of a formula with a number directly followed by a letter (<c>250cm</c>), which is
+        /// a unit literal of Units (docs/standards/core/semantics/warnings.md#messages-of-the-parsing-errors, conformance
+        /// I40). A tokenization with unit suffixes makes them one token, so the pair exists only without Units. A
+        /// hexadecimal number has no unit.
+        /// </summary>
+        private static string? UnitLiteralMessage(IToken[] tokens)
+        {
+            for (int i = 0; i + 1 < tokens.Length; i++)
+            {
+                IToken number = tokens[i];
+                IToken letters = tokens[i + 1];
+
+                if (number.Type != TokenType.Number || letters.Type != TokenType.Identifier)
+                    continue;
+
+                if (number.Line is not int line || number.Column is not int column || letters.Column is not int lettersColumn)
+                    continue;
+
+                if (letters.Line != line || lettersColumn != column + number.Value.Length)
+                    continue;
+
+                if (number.Value.StartsWith("0x", StringComparison.Ordinal) || number.Value.StartsWith("0X", StringComparison.Ordinal))
+                    continue;
+
+                return $"\"{number.Value}{letters.Value}\" at line {line} is a number with a unit, which requires the " +
+                       $"\"units-1.0\" standard. Otherwise, put an operator between \"{number.Value}\" and \"{letters.Value}\".";
+            }
+
+            return null;
         }
 
         IParsingResult IParser.Parse(IEnumerable<IToken> tokens) => Parse(tokens);
@@ -269,7 +305,14 @@ namespace FormuLang.NET.Core.Processing
                     case TokenType.Number:
                         if (!NumberValidator.TryParse(token.Value, out double number))
                             throw new ParseException($"Invalid number literal \"{token.Value}\".");
-                        return new LiteralNode(Value.Number(number, token.Value), token.Value);
+
+                        var literal = new LiteralNode(Value.Number(number, token.Value), token.Value);
+
+                        // A unit literal of Units is a call of QTY (docs/standards/units/README.md#unit-literals)
+                        if (token.Unit is not string unit)
+                            return literal;
+
+                        return new CallNode(UnitLiteralFunction, [literal, TextLiteral(unit)], token.Value + unit);
 
                     case TokenType.Identifier:
                         return ParseIdentifier(token.Value);

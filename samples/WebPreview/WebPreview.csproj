@@ -16,6 +16,8 @@
     <ProjectReference Include="..\..\src\FormuLang.NET.Abstractions\FormuLang.NET.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\FormuLang.NET.Core\FormuLang.NET.Core.csproj" />
     <ProjectReference Include="..\..\src\FormuLang.NET.Extensions.Stock\FormuLang.NET.Extensions.Stock.csproj" />
+    <ProjectReference Include="..\..\src\FormuLang.NET.Extensions.Algebra\FormuLang.NET.Extensions.Algebra.csproj" />
+    <ProjectReference Include="..\..\src\FormuLang.NET.Extensions.Units\FormuLang.NET.Extensions.Units.csproj" />
   </ItemGroup>
 
 </Project>

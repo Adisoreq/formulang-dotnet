@@ -12,12 +12,27 @@ FormuLang.NET.Abstractions  ◄──  FormuLang.NET.Core  ◄──  FormuLang.
 | `FormuLang.NET.Abstractions` | - | Contracts shared by every module. A host application or an extension can depend only on this project. |
 | `FormuLang.NET.Core` | Abstractions | Implementation of the [Core standard](https://github.com/Adisoreq/FormuLang/blob/main/docs/standards/core/README.md) and of the execution pipeline. |
 | `FormuLang.NET.Extensions.Stock` | Abstractions, Core | Implementation of the Stock extension standard: `Stock.Candle`, the Stock context types, the formula registry, the Stock functions (`LOAD_INDICATOR`, `LOAD_PATTERN`, `LOAD_CANDLES`, the series functions, `SCORE`, `SIGNAL_SCORE`, ...) and the formula models (`Models`). |
-| `FormuLang.NET.Core.Tests`, `FormuLang.NET.Extensions.Stock.Tests` | Core, Extensions.Stock | Tests built from the examples of the standard documents (xUnit). |
-| `FormuLang.NET.Conformance.Tests` | Core, Extensions.Stock | Runner of the language-independent conformance tests of the standard (JSON test cases copied from the standard repository). |
-| `CalculatorCLI` (sample) | Core, Extensions.Stock | Executes formulas from the command line. |
-| `WebPreview` (sample) | Core, Extensions.Stock | Blazor WebAssembly editor that executes formulas of every context type in the browser. |
+| `FormuLang.NET.Extensions.Algebra` | Abstractions, Core | Implementation of the Algebra extension standard: the element-wise overloads of `ADD`, `SUB`, `MUL`, `DIV` and `NEG`, the elimination of the standard (`Elimination`) and the Algebra functions (`ZEROS`, `DOT`, `MATMUL`, `DET`, `INVERSE`, `SOLVE`, ...). |
+| `FormuLang.NET.Extensions.Units` | Abstractions, Core | Implementation of the Units extension standard: `Units.Quantity`, the unit catalog (`Catalog`), `UnitSystem` and `UnitExpression`, `Conversion`, the custom units (`CustomUnits`), the overloads of 17 Core functions (`Arithmetic`), the Units functions and `QUANTITY_EQUALITY`. |
+| `FormuLang.NET.Core.Tests`, `FormuLang.NET.Extensions.*.Tests` | Core, the extension | Tests built from the examples of the standard documents (xUnit). |
+| `FormuLang.NET.Conformance.Tests` | Core, Extensions.Stock, Algebra, Units | Runner of the language-independent conformance tests of the standard (JSON test cases copied from the standard repository). |
+| `CalculatorCLI` (sample) | Core, Extensions.Stock, Algebra, Units | Executes formulas from the command line. |
+| `WebPreview` (sample) | Core, Extensions.Stock, Algebra, Units | Blazor WebAssembly editor that executes formulas of every context type in the browser. |
 
-Every extension standard gets its own `FormuLang.NET.Extensions.<Name>` project, so a host application references only the standards it supports.
+Every extension standard gets its own `FormuLang.NET.Extensions.<Name>` project, so a host application references only the standards it supports. The extensions do not reference each other.
+
+### Extension standards
+
+An extension standard is registered in an environment by an extension method of its project (`RegisterStock`, `RegisterAlgebra`, `RegisterUnits`). Besides its identifiers, types and functions (`Environment.RegisterStandard`), it can change the environment through hooks of the Core, so the Core never references it:
+
+| Hook | Used by |
+| :--- | :------ |
+| `Environment.ExtendFunction`: overloads added after the overloads of a function ([Overloads added by extension standards](https://github.com/Adisoreq/FormuLang/blob/main/docs/standards/README.md#overloads-added-by-extension-standards)); a new `Function` replaces the old one in this environment only | Algebra (`ADD`, `SUB`, `MUL`, `DIV`, `NEG`), Units (17 functions) |
+| `FunctionOverload` with an `OverloadGuard`, `ArgumentTemplate.OneOf` (`IArgumentTemplate.Alternatives`) | Units (`SUM([1m, 2m])`, `COMPATIBLE`) |
+| `Environment.EnableSyntax` (`IEnvironment.HasSyntax`), read by the `Executor` for the `TokenizationOptions` ([Syntax added by extension standards](https://github.com/Adisoreq/FormuLang/blob/main/docs/standards/README.md#syntax-added-by-extension-standards)) | Units (unit literals: `IToken.Unit`, `CallNode.Literal`, `CleanUpPositions.Follows`) |
+| `Environment.RegisterEnvironmentCheck`, `RegisterWarningCheck`, `RegisterMetadataChecker` | Units (`CUSTOM_UNITS`, `QUANTITY_EQUALITY`), Stock (the `stock` key) |
+
+`Environment.FunctionsRevision` (`IEnvironment.FunctionsRevision`) changes with every registered or extended function; prepared formulas, the parsers of the executor and the compiled sequences of the evaluator are prepared again when it changes.
 
 ## Namespaces
 
@@ -70,7 +85,7 @@ Stages 1 - 5 are the **preparation** (`Executor.Prepare`): it gives a `PreparedF
 | `VariableNode` | Variable | `$a`, `@array_indexing` |
 | `ConstantNode` | Constant | `PI`, `ABS` (a function used as a Delegate) |
 | `ParameterNode` | Parameter | `e` inside a lambda body |
-| `CallNode` | FunctionCall | `ADD(POW($a,2),POW($b,2))` |
+| `CallNode` | FunctionCall | `ADD(POW($a,2),POW($b,2))`; a unit literal of Units is `QTY(250,"cm")` with `Literal` `250cm` |
 | `LambdaNode` | Lambda | `(e)=>MUL(e,2)`; its body is a separate `Sequence` |
 
 The key of a node is its canonical form, used as the key of the primitive map.
@@ -79,7 +94,7 @@ The key of a node is its canonical form, used as the key of the primitive map.
 
 `Evaluator` traverses the parsing queue of every sequence bottom-up. The values are kept per node of the current queue, so a variable is read when its node is dequeued, as required by the standard. A call is resolved by name in the environment (`IEnvironment.GetFunction`); the first argument of `SET`, `INIT` and `COND_SET` is passed as a `VariableReference` instead of being read.
 
-Every sequence is compiled once for every environment into delegates, so a formula executed for every candle or element is not interpreted again. A sequence with only side-effect-free functions (apart from an assignment at its root) and without writes to the memory, or with one write and no `IF`, `AND` or `OR`, becomes a tree of delegates: every node computes its children and then itself, and the branch of an `IF` with a Boolean condition that is not selected is skipped. The order of these nodes cannot change a result. Any other sequence follows the parsing queue with the values in an array, and tracks the writes to the memory of every call. The functions defined when the sequence is compiled are resolved once (a function of an environment cannot be replaced or removed); the others are looked up in every call. `EvaluatorDifferentialTests` compares the results, the memory and the order of side effects with the tree interpreter of 1.3.0 (`tests/FormuLang.NET.Core.Tests/Support/TreeEvaluator.cs`) for the formulas of the web preview in every context type, and `bench/FormuLang.NET.Benchmarks` measures formulas executed for every candle.
+Every sequence is compiled once for every environment into delegates, so a formula executed for every candle or element is not interpreted again. A sequence with only side-effect-free functions (apart from an assignment at its root) and without writes to the memory, or with one write and no `IF`, `AND` or `OR`, becomes a tree of delegates: every node computes its children and then itself, and the branch of an `IF` with a Boolean condition that is not selected is skipped. The order of these nodes cannot change a result. Any other sequence follows the parsing queue with the values in an array, and tracks the writes to the memory of every call. The functions defined when the sequence is compiled are resolved once (a function cannot be redefined; an extension standard that adds overloads changes `FunctionsRevision`, so the sequence is compiled again); the others are looked up in every call. `EvaluatorDifferentialTests` compares the results, the memory and the order of side effects with the tree interpreter of 1.3.0 (`tests/FormuLang.NET.Core.Tests/Support/TreeEvaluator.cs`) for the formulas of the web preview in every context type, and `bench/FormuLang.NET.Benchmarks` measures formulas executed for every candle.
 
 A lambda expression evaluates to a `Lambda` delegate that captures the scope it was created in, so its body can read context variables and the parameters of enclosing lambdas.
 

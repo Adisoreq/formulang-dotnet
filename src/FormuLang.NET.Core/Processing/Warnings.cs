@@ -1,4 +1,4 @@
-using FormuLang.NET.Abstractions.Primitives;
+﻿using FormuLang.NET.Abstractions.Primitives;
 using FormuLang.NET.Abstractions.Processing;
 using FormuLang.NET.Abstractions.Structures;
 using FormuLang.NET.Core.Functions;
@@ -28,6 +28,18 @@ namespace FormuLang.NET.Core.Processing
     /// <c>stock</c>), registered with <see cref="Structures.Environment.RegisterMetadataChecker"/>.
     /// </summary>
     public delegate void MetadataChecker(IValue value, string key, MetadataReport report);
+
+    /// <summary>
+    /// Checks the environment for an extension standard and reports every problem as an <c>ENVIRONMENT_ERROR</c>
+    /// (<see cref="Errors.EnvironmentError"/>), registered with <see cref="Structures.Environment.RegisterEnvironmentCheck"/>.
+    /// </summary>
+    public delegate void EnvironmentCheck(IEnvironment environment, Action<IError> report);
+
+    /// <summary>
+    /// Checks the expression tree of a sequence and reports warnings of an extension standard (code, message), at the
+    /// position of the sequence like the Core warnings. Registered with <see cref="Structures.Environment.RegisterWarningCheck"/>.
+    /// </summary>
+    public delegate void WarningCheck(IExpressionNode root, Action<string, string> report, IEnvironment environment);
 
     /// <summary>
     /// Building blocks of the <see cref="MetadataChecker"/>s.
@@ -147,6 +159,13 @@ namespace FormuLang.NET.Core.Processing
                 SequenceStart? start = starts != null && i < starts.Count ? starts[i] : null;
                 int line = start?.Line ?? 0;
                 int column = start?.First.Column ?? 0;
+
+                // The warnings of the extension standards (Environment.RegisterWarningCheck)
+                if (environment is Structures.Environment { WarningChecks.Count: > 0 } core)
+                {
+                    foreach (WarningCheck check in core.WarningChecks)
+                        check(sequences[i].Root, (code, message) => warnings.Add(new Warning(code, message, line, column)), environment);
+                }
 
                 if (i < sequences.Count - 1 && !HasEffect(sequences[i].Root, environment))
                     warnings.Add(new Warning(WarningCode.UnusedValue, $"The value of the sequence at line {line} is not used.", line, column));

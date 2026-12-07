@@ -27,7 +27,7 @@ namespace FormuLang.NET.Core.Processing
             public IError Error { get; } = error;
         }
 
-        private sealed class Run(string line, int lineNumber, TokenizationState state)
+        private sealed class Run(string line, int lineNumber, TokenizationState state, TokenizationOptions? options)
         {
             private int _index;
 
@@ -146,6 +146,12 @@ namespace FormuLang.NET.Core.Processing
 
             private void ContinueNumber(char c)
             {
+                if (state.Unit != null)
+                {
+                    ContinueUnit(c);
+                    return;
+                }
+
                 if (StringUtils.IsCharDigit(c) || c == '_')
                 {
                     state.Append(c);
@@ -161,6 +167,10 @@ namespace FormuLang.NET.Core.Processing
                 else if (StringUtils.IsCharLetter(c) && ExtendsNumber(c))
                 {
                     state.Append(c);
+                }
+                else if (StringUtils.IsCharLetter(c) && options is { UnitSuffixes: true } && !state.Hexadecimal)
+                {
+                    OpenUnit(c);
                 }
                 else if ((c == '+' || c == '-') && (Previous == 'e' || Previous == 'E') && !state.Hexadecimal
                          && Next.HasValue && StringUtils.IsCharDigit(Next.Value))
@@ -178,6 +188,78 @@ namespace FormuLang.NET.Core.Processing
                     Close();
                     Start(c);
                 }
+            }
+
+            /// <summary>
+            /// A letter that does not extend the number opens its unit suffix (Units, docs/standards/units/README.md#unit-literals,
+            /// rule 1). An exponent marker without digits is the first letter of the suffix (rule 2): <c>5em</c> is <c>5</c>
+            /// and <c>em</c>.
+            /// </summary>
+            private void OpenUnit(char c)
+            {
+                string current = state.CurrentToken;
+                char last = current[^1];
+
+                if (state.ExponentPresent && (last == 'e' || last == 'E'))
+                {
+                    state.RemoveLast();
+                    state.ExponentPresent = false;
+                    state.Unit = $"{last}{c}";
+                }
+                else
+                {
+                    state.Unit = c.ToString();
+                }
+            }
+
+            /// <summary>
+            /// A character after the start of a unit suffix (rule 3).
+            /// </summary>
+            private void ContinueUnit(char c)
+            {
+                char? next = Next;
+
+                if (StringUtils.IsCharWordCharacter(c))
+                {
+                    state.Unit += c;
+                }
+                else if (c == '/' && next.HasValue && StringUtils.IsCharLetter(next.Value) && Joined(2))
+                {
+                    state.Unit += c;
+                }
+                else if (c == '^' && next.HasValue && StringUtils.IsCharDigit(next.Value) && Joined(2))
+                {
+                    state.Unit += c;
+                }
+                else if (c == '^' && next == '-' && _index + 2 < line.Length && StringUtils.IsCharDigit(line[_index + 2]) && Joined(3))
+                {
+                    state.Unit += "^-";
+                    _index++;
+                }
+                else
+                {
+                    Close();
+                    Start(c);
+                }
+            }
+
+            /// <summary>
+            /// Whether the current character and the <paramref name="count"/> - 1 characters after it directly follow the
+            /// characters before them in the original formula, without white space that the clean-up removed
+            /// (<c>10m / x</c> is a division, conformance I38).
+            /// </summary>
+            private bool Joined(int count)
+            {
+                if (options?.Follows is not Func<int, int, bool> follows)
+                    return true;
+
+                for (int i = 0; i < count; i++)
+                {
+                    if (!follows(lineNumber, _index + 1 + i))
+                        return false;
+                }
+
+                return true;
             }
 
             /// <summary>
@@ -253,7 +335,12 @@ namespace FormuLang.NET.Core.Processing
             }
         }
 
-        public static TokenizationResult Tokenize(string expression)
+        public static TokenizationResult Tokenize(string expression) => Tokenize(expression, null);
+
+        /// <summary>
+        /// Tokenizes with options, e.g. the unit suffixes of the Units standard (<see cref="TokenizationOptions.UnitSuffixes"/>).
+        /// </summary>
+        public static TokenizationResult Tokenize(string expression, TokenizationOptions? options)
         {
             var state = new TokenizationState();
 
@@ -266,7 +353,7 @@ namespace FormuLang.NET.Core.Processing
             {
                 for (int i = 0; i < lines.Length; i++)
                 {
-                    new Run(lines[i], i + 1, state).Execute();
+                    new Run(lines[i], i + 1, state, options).Execute();
 
                     if (i < lines.Length - 1)
                         state.Insert(TokenType.Operator, "\n", i + 1, lines[i].Length + 1);
@@ -289,5 +376,7 @@ namespace FormuLang.NET.Core.Processing
         }
 
         ITokenizationResult ITokenizer.Tokenize(string expression) => Tokenize(expression);
+
+        ITokenizationResult ITokenizer.Tokenize(string expression, TokenizationOptions options) => Tokenize(expression, options);
     }
 }

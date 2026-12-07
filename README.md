@@ -7,7 +7,7 @@
 ![GitHub License](https://img.shields.io/github/license/Adisoreq/formulang-dotnet)
 ![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)
 [![NuGet](https://img.shields.io/nuget/v/FormuLang.NET.Core?label=NuGet)](https://www.nuget.org/packages/FormuLang.NET.Core)
-[![Standards](https://img.shields.io/badge/standards-core--1.3%20%C2%B7%20stock--1.3-2fbf71)](docs/conformance.md)
+[![Standards](https://img.shields.io/badge/standards-core--1.3%20%C2%B7%20stock--1.3%20%C2%B7%20algebra--1.0%20%C2%B7%20units--1.0-2fbf71)](docs/conformance.md)
 
 [**Documentation**](docs/README.md) · [**Getting started**](docs/getting-started.md) · [**Conformance**](docs/conformance.md) · [**Changelog**](CHANGELOG.md)
 
@@ -48,6 +48,8 @@ Module list:
 | [**FormuLang.NET.Abstractions**](src/FormuLang.NET.Abstractions) | Interfaces and enumerations shared by every module: primitives (`IValue`, `IType`, `IContainer`, `IFunction`), pipeline stages (`IValidator`, `ICleaner`, `ITokenizer`, `IParser`, `IEvaluator`), structures (`IEnvironment`, `IContext`, `IStandard`). No dependencies. |
 | [**FormuLang.NET.Core**](src/FormuLang.NET.Core) | Implementation of the **Core** standard: the execution pipeline, primitives, errors, operators, built-in functions and procedures. |
 | [**FormuLang.NET.Extensions.Stock**](src/FormuLang.NET.Extensions.Stock) | Implementation of the **Stock** extension standard: the `Stock.Candle` type, the Stock, Indicator, Pattern and Strategy contexts, the formula registry of indicators and patterns, `CANDLE`, `IS_BULLISH`, `IS_BEARISH`, `LOAD_INDICATOR` and `LOAD_PATTERN`. |
+| [**FormuLang.NET.Extensions.Algebra**](src/FormuLang.NET.Extensions.Algebra) | Implementation of the **Algebra** extension standard: vectors and matrices as plain arrays, element-wise arithmetic, `DOT`, `CROSS`, `NORM`, `MATMUL`, `TRANSPOSE`, `DET`, `INVERSE`, `SOLVE`. |
+| [**FormuLang.NET.Extensions.Units**](src/FormuLang.NET.Extensions.Units) | Implementation of the **Units** extension standard: the `Units.Quantity` type, unit literals (`250cm`), conversions, temperatures, custom units, `QTY`, `CONVERT`, `EQUIV`. |
 
 Dependency tree:
 
@@ -57,8 +59,12 @@ flowchart RL
 A[FormuLang.NET.Abstractions]
 C[FormuLang.NET.Core]
 ES[FormuLang.NET.Extensions.Stock]
+EA[FormuLang.NET.Extensions.Algebra]
+EU[FormuLang.NET.Extensions.Units]
 
 ES --> C --> A
+EA --> C
+EU --> C
 
 ```
 
@@ -73,6 +79,8 @@ The modules are published on [NuGet](https://www.nuget.org/packages?q=FormuLang.
 | :------ | :------- | :--------------- |
 | [FormuLang.NET.Core](https://www.nuget.org/packages/FormuLang.NET.Core) | `core-1.3` (and `core-1.0` - `core-1.2`) | Always: the language and its execution pipeline. Brings `FormuLang.NET.Abstractions` with it. |
 | [FormuLang.NET.Extensions.Stock](https://www.nuget.org/packages/FormuLang.NET.Extensions.Stock) | `stock-1.3` (and `stock-1.0` - `stock-1.2`) | Formulas on market data: candles, indicators, patterns, strategies, and the formula models (definitions, instances, runs) for host applications. |
+| [FormuLang.NET.Extensions.Algebra](https://www.nuget.org/packages/FormuLang.NET.Extensions.Algebra) | `algebra-1.0` | Vectors and matrices: element-wise arithmetic, products, determinants, inverses and linear systems. |
+| [FormuLang.NET.Extensions.Units](https://www.nuget.org/packages/FormuLang.NET.Extensions.Units) | `units-1.0` | Numbers with units of measure: unit literals, conversions, temperatures and the custom units of the host application. |
 | [FormuLang.NET.Abstractions](https://www.nuget.org/packages/FormuLang.NET.Abstractions) | - | Only to implement your own pipeline stages without the Core module. |
 
 ### 1. Check the requirements
@@ -95,11 +103,11 @@ The command adds a reference to the `.csproj` file. You can also add it by hand,
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="FormuLang.NET.Core" Version="1.3.*" />
+  <PackageReference Include="FormuLang.NET.Core" Version="1.4.*" />
 </ItemGroup>
 ```
 
-Within `1.x`, new versions are backward compatible, so `1.3.*` (or `1.*`) gets the fixes without breaking your code.
+Within `1.x`, new versions are backward compatible, so `1.4.*` (or `1.*`) gets the fixes without breaking your code.
 
 ### 3. Run your first formula
 
@@ -131,6 +139,25 @@ using FormuLang.NET.Extensions.Stock.Registry;
 var environment = Environment.Create();
 var registry = environment.RegisterStock().Registry;   // LOAD_INDICATOR, LOAD_CANDLES, CROSSOVER, SCORE, SIGNAL_SCORE, Stock.Candle, stock-1.3
 registry.Indicators.Add("SMA", "WINDOW(SOURCE, PARAMETERS.period, AVG)", new FormulaParameter("period", 20));
+```
+
+### 5. Add the Algebra and Units standards (optional)
+
+```bash
+dotnet add package FormuLang.NET.Extensions.Algebra
+```
+
+```bash
+dotnet add package FormuLang.NET.Extensions.Units
+```
+
+```csharp
+using FormuLang.NET.Extensions.Algebra;
+using FormuLang.NET.Extensions.Units;
+
+var environment = Environment.Create();
+environment.RegisterAlgebra();   // [1, 2] * [3, 4], DOT, MATMUL, DET, INVERSE, SOLVE, algebra-1.0
+environment.RegisterUnits();     // 250cm, 120km / 1.5h, CONVERT, EQUIV, CUSTOM_UNITS, units-1.0
 ```
 
 The next steps (contexts, iterations over candles, your own functions) are in [Getting started](docs/getting-started.md).

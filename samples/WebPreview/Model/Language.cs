@@ -37,7 +37,8 @@ namespace WebPreview.Model
             // Markers of the metadata block <@ { ... } @> (Core 1.2)
             (new Regex(@"\G(?:<@(?=\s*\{)|@>)"), TokenClass.Bracket),
             (new Regex(@"\G""(?:[^""\\\n]|\\.)*""?"), TokenClass.Text),
-            (new Regex(@"\G(?:0[xX][0-9a-fA-F]+|(?:[0-9][0-9_]*(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"), TokenClass.Number),
+            // A decimal number may have a unit suffix (the unit literals of Units 1.0: 250cm, 9.81m/s^2)
+            (new Regex(@"\G(?:0[xX][0-9a-fA-F]+|(?:[0-9][0-9_]*(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?:[A-Za-z][A-Za-z0-9_]*(?:(?:/[A-Za-z]|\^-?[0-9])[A-Za-z0-9_]*)*)?)"), TokenClass.Number),
             (new Regex(@"\G\$[A-Za-z_][A-Za-z0-9_]*"), TokenClass.Variable),
             (new Regex(@"\G@[A-Za-z_][A-Za-z0-9_]*"), TokenClass.Environment),
             (new Regex(@"\G[A-Za-z_][A-Za-z0-9_]*"), null),

@@ -40,5 +40,19 @@ namespace FormuLang.NET.Abstractions.Structures
         /// </summary>
         /// <returns>The function, or null if no supported standard defines it</returns>
         public IFunction? GetFunction(string name);
+
+        /// <summary>
+        /// A number that changes every time a function is added or replaced (e.g. by the overloads of an extension
+        /// standard), so prepared formulas and compiled sequences are prepared again. By default the number of the
+        /// <see cref="Functions"/>.
+        /// </summary>
+        public int FunctionsRevision => Functions.Count();
+
+        /// <summary>
+        /// Whether the tokenization reads a syntax added by an extension standard (<see cref="Processing.SyntaxFeature"/>,
+        /// docs/standards/README.md, "Syntax added by extension standards"), e.g. the unit literals of Units. <c>false</c>
+        /// by default.
+        /// </summary>
+        public bool HasSyntax(string feature) => false;
     }
 }

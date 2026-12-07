@@ -36,5 +36,12 @@ namespace FormuLang.NET.Abstractions.Functions
         /// docs/standards/core/README.md, "Missing values"). <c>false</c> by default.
         /// </summary>
         public bool Nullable => false;
+
+        /// <summary>
+        /// Other types the argument may have besides <see cref="Type"/>: the several base types of a collection template,
+        /// e.g. <c>Object, Number, Text, Null</c> with the extended type <c>Units.Quantity</c> of <c>COMPATIBLE</c>
+        /// (since <c>1.4.0</c>). Empty by default.
+        /// </summary>
+        public IReadOnlyList<IType> Alternatives => [];
     }
 }

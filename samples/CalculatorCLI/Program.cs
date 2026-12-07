@@ -1,7 +1,9 @@
 ﻿using FormuLang.NET.Abstractions.Primitives;
 using FormuLang.NET.Core.Processing;
 using FormuLang.NET.Core.Structures;
+using FormuLang.NET.Extensions.Algebra;
 using FormuLang.NET.Extensions.Stock;
+using FormuLang.NET.Extensions.Units;
 using Environment = FormuLang.NET.Core.Structures.Environment;
 
 namespace CalculatorCLI
@@ -20,7 +22,7 @@ namespace CalculatorCLI
     /// </remarks>
     internal static class Program
     {
-        // The Core environment with the Stock standard (CANDLE, IS_BULLISH, IS_BEARISH): no constants or variables
+        // The Core environment with the Stock, Algebra and Units standards (CANDLE, DOT, SOLVE, 250cm, CONVERT, ...): no constants or variables
         // besides the ones required by the standards. NOW is read from the system clock for every execution.
         private static readonly Environment Environment = CreateEnvironment();
         private static readonly Executor Executor = Executor.Create();
@@ -62,6 +64,8 @@ namespace CalculatorCLI
         {
             var environment = Environment.Create();
             environment.RegisterStock();
+            environment.RegisterAlgebra();
+            environment.RegisterUnits();
             return environment;
         }
 

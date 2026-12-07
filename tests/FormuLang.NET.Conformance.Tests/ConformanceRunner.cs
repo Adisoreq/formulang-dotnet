@@ -1,13 +1,15 @@
-using FormuLang.NET.Abstractions.Primitives;
+﻿using FormuLang.NET.Abstractions.Primitives;
 using FormuLang.NET.Abstractions.Structures;
 using FormuLang.NET.Core.Model;
 using FormuLang.NET.Core.Primitives;
 using FormuLang.NET.Core.Processing;
 using FormuLang.NET.Core.Structures;
+using FormuLang.NET.Extensions.Algebra;
 using FormuLang.NET.Extensions.Stock;
 using FormuLang.NET.Extensions.Stock.Contexts;
 using FormuLang.NET.Extensions.Stock.Models;
 using FormuLang.NET.Extensions.Stock.Registry;
+using FormuLang.NET.Extensions.Units;
 using System.Text.Json;
 using Env = FormuLang.NET.Core.Structures.Environment;
 using FlObject = FormuLang.NET.Core.Primitives.Object;
@@ -41,7 +43,8 @@ namespace FormuLang.NET.Conformance.Tests
         /// </summary>
         public static IReadOnlySet<string> SupportedStandards { get; } = new HashSet<string>(
             [Core.Standards.CoreStandard.Identifier, .. Core.Standards.CoreStandard.CompatibleIdentifiers,
-             StockStandard.Identifier, .. StockStandard.CompatibleIdentifiers]);
+             StockStandard.Identifier, .. StockStandard.CompatibleIdentifiers,
+             AlgebraStandard.Identifier, UnitsStandard.Identifier]);
 
         public static string Directory { get; } = Path.Combine(AppContext.BaseDirectory, "conformance");
 
@@ -113,9 +116,14 @@ namespace FormuLang.NET.Conformance.Tests
         /// <summary>
         /// Executes the case and returns the problems found; an empty list means that the case passed.
         /// </summary>
-        public static IReadOnlyList<string> Run(ConformanceCase testCase)
+        /// <param name="extensions">
+        /// Standards registered in addition to the standards of the case (e.g. <c>algebra-1.0</c> for a Core case): a
+        /// formula that gives a value without an extension standard gives the same value with it (docs/standards/README.md,
+        /// "Overloads added by extension standards", "Syntax added by extension standards").
+        /// </param>
+        public static IReadOnlyList<string> Run(ConformanceCase testCase, IReadOnlyList<string>? extensions = null)
         {
-            Env environment = CreateEnvironment(testCase);
+            Env environment = CreateEnvironment(testCase, extensions ?? []);
             JsonProperty expected = testCase.Expected.EnumerateObject().Single();
             var problems = new List<string>();
 
@@ -474,11 +482,12 @@ namespace FormuLang.NET.Conformance.Tests
 
         // Environment
 
-        private static Env CreateEnvironment(ConformanceCase testCase)
+        private static Env CreateEnvironment(ConformanceCase testCase, IReadOnlyList<string> extensions)
         {
             var environment = Env.Create();
+            string[] standards = [.. testCase.Standards, .. extensions];
 
-            if (testCase.Standards.Any(s => s.StartsWith("stock-", StringComparison.Ordinal)))
+            if (standards.Any(s => s.StartsWith("stock-", StringComparison.Ordinal)))
             {
                 FormulaRegistry registry = environment.RegisterStock().Registry;
 
@@ -488,6 +497,12 @@ namespace FormuLang.NET.Conformance.Tests
                     AddDefinitions(definitions, "patterns", registry.Patterns);
                 }
             }
+
+            if (standards.Any(s => s.StartsWith("algebra-", StringComparison.Ordinal)))
+                environment.RegisterAlgebra();
+
+            if (standards.Any(s => s.StartsWith("units-", StringComparison.Ordinal)))
+                environment.RegisterUnits();
 
             // Deterministic tests: NOW is 0 unless the case gives it
             environment.SetNow(0);

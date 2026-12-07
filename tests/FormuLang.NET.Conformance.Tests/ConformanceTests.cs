@@ -1,4 +1,4 @@
-namespace FormuLang.NET.Conformance.Tests
+﻿namespace FormuLang.NET.Conformance.Tests
 {
     /// <summary>
     /// Every case of the conformance tests of the standard (<c>conformance/</c>, copied from
@@ -14,6 +14,8 @@ namespace FormuLang.NET.Conformance.Tests
         {
             // D4: an Object without "signal" is an OPERATION_ERROR of the iteration (Strategy Context), as stock.strategy.002 checks
             ["stock.context.005"] = "PARAMETERS ({ }) as the result of a strategy is not a signal object",
+            // D5: by the algorithm of the Units README the factor m of 2m matches cm, so 30cm * 2m is 6000cm^2, not 60cm^2
+            ["units.arithmetic.010"] = "30cm * 2m is 6000cm^2 by the algorithm",
         };
 
         public static TheoryData<string> CaseIds()
@@ -51,6 +53,8 @@ namespace FormuLang.NET.Conformance.Tests
             Assert.True(File.Exists(Path.Combine(ConformanceRunner.Directory, "REVISION")));
             Assert.Contains(ConformanceRunner.Cases.Values, c => c.File.StartsWith("core/", StringComparison.Ordinal));
             Assert.Contains(ConformanceRunner.Cases.Values, c => c.File.StartsWith("stock/", StringComparison.Ordinal));
+            Assert.Contains(ConformanceRunner.Cases.Values, c => c.File.StartsWith("algebra/", StringComparison.Ordinal));
+            Assert.Contains(ConformanceRunner.Cases.Values, c => c.File.StartsWith("units/", StringComparison.Ordinal));
         }
     }
 }

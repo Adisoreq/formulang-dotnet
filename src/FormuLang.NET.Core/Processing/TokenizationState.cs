@@ -22,6 +22,9 @@ namespace FormuLang.NET.Core.Processing
         public bool ExponentPresent { get; set; }
         public bool Hexadecimal { get; set; }
 
+        /// <summary>The unit suffix of the open Number token (Units), or <c>null</c>.</summary>
+        public string? Unit { get; set; }
+
         // Text flags
         public bool EscapeSequence { get; set; }
 
@@ -49,6 +52,11 @@ namespace FormuLang.NET.Core.Processing
         }
 
         /// <summary>
+        /// Removes the last character of the current token.
+        /// </summary>
+        public void RemoveLast() => _current.Length--;
+
+        /// <summary>
         /// Ends the current token, adds it to the tokens and resets the mode and flags.
         /// </summary>
         public Token Close()
@@ -56,7 +64,7 @@ namespace FormuLang.NET.Core.Processing
             if (!IsTokenOpen)
                 throw new InvalidOperationException("No token is open.");
 
-            var token = new Token(Mode, _current.ToString(), _line, _column);
+            var token = new Token(Mode, _current.ToString(), _line, _column, Unit);
             Tokens.Add(token);
 
             Mode = TokenType.None;
@@ -64,6 +72,7 @@ namespace FormuLang.NET.Core.Processing
             DotPresent = false;
             ExponentPresent = false;
             Hexadecimal = false;
+            Unit = null;
             EscapeSequence = false;
 
             return token;

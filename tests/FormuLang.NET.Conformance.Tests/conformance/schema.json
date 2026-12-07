@@ -185,7 +185,7 @@
     },
     "warning": {
       "type": "string",
-      "enum": ["UNUSED_VALUE", "CONTINUED_LINE", "METADATA_TYPE", "METADATA_CONTEXT"]
+      "enum": ["UNUSED_VALUE", "CONTINUED_LINE", "METADATA_TYPE", "METADATA_CONTEXT", "QUANTITY_EQUALITY"]
     },
     "expected": {
       "description": "Exactly one of: result, results, error, errors, metadata, warnings, definition, invalid, parameters, problems, outputs, matches, signals.",

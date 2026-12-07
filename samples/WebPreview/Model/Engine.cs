@@ -7,7 +7,9 @@ using FormuLang.NET.Core.Primitives;
 using FormuLang.NET.Core.Processing;
 using FormuLang.NET.Core.Structures;
 using FormuLang.NET.Core.Utils;
+using FormuLang.NET.Extensions.Algebra;
 using FormuLang.NET.Extensions.Stock;
+using FormuLang.NET.Extensions.Units;
 using FormuLang.NET.Extensions.Stock.Contexts;
 using FormuLang.NET.Extensions.Stock.Registry;
 using FlEnvironment = FormuLang.NET.Core.Structures.Environment;
@@ -87,7 +89,7 @@ namespace WebPreview.Model
         private static readonly Executor Executor = Executor.Create();
 
         /// <summary>
-        /// An environment with the Core and Stock standards. Every indicator and pattern of the preview with a valid
+        /// An environment with the Core, Stock, Algebra and Units standards. Every indicator and pattern of the preview with a valid
         /// definition is in the formula registry, with its current formula and the default values of its parameters,
         /// so <c>LOAD_INDICATOR("SMA")</c> and <c>LOAD_PATTERN("ENGULFING")</c> work in every Stock formula.
         /// </summary>
@@ -95,6 +97,8 @@ namespace WebPreview.Model
         {
             var environment = FlEnvironment.Create();
             FormulaRegistry registry = environment.RegisterStock().Registry;
+            environment.RegisterAlgebra();
+            environment.RegisterUnits();
 
             indicators ??= [];
             var indicatorDrafts = indicators.Select(i => i.Config).ToList();

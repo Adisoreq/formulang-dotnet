@@ -221,6 +221,41 @@ namespace WebPreview.Model
                   values: VALUES(MERGE($checks, { rsi: true }, { trend: false }))
                 }
                 """),
+            new("vectors", "Vectors and matrices", "Algebra 1.0: element-wise arithmetic of arrays, DOT, NORM, MATMUL, DET and SOLVE.",
+                """
+                # Algebra 1.0: vectors and matrices are plain arrays
+                REQUIRE "algebra-1.0+"
+                $a = [0, 0]
+                $b = [4, 0]
+                $c = [0, 3]
+                $ab = $b - $a          # element-wise: [4, 0]
+                $ac = $c - $a
+                $m = [[2, 1], [1, 3]]
+                {
+                    distance: NORM($c - $b),
+                    angle: DEG(ACOS(DOT($ab, $ac) / (NORM($ab) * NORM($ac)))),
+                    area: ABS(DET([$ab, $ac])) / 2,
+                    scaled: $m * 2,
+                    product: MATMUL($m, [1, 1]),
+                    solution: SOLVE($m, [3, 5])
+                }
+                """),
+            new("units", "Units of measure", "Units 1.0: unit literals, conversions, a speed from a distance and a time, temperatures and EQUIV.",
+                """
+                # Units 1.0: numbers with units of measure
+                REQUIRE "units-1.0+"
+                $distance = 120km
+                $time = 1h + 30min           # 1.5h
+                $speed = $distance / $time   # 80km/h
+                {
+                    speed: $speed,
+                    in_mph: ROUND(CONVERT($speed, "mph"), 2),
+                    longer: 250cm + 5m,
+                    area: 2m * 30cm,
+                    warm: ROUND(CONVERT(20C, "F"), 2),
+                    same: EQUIV(100cm, 1m)
+                }
+                """),
         ];
 
         private static readonly Example[] IterationExamples =

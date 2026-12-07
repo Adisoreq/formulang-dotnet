@@ -1,0 +1,13 @@
+# Units 1.0: numbers with units of measure
+REQUIRE "units-1.0+"
+$distance = 120km
+$time = 1h + 30min           # 1.5h
+$speed = $distance / $time   # 80km/h
+{
+    speed: $speed,
+    in_mph: ROUND(CONVERT($speed, "mph"), 2),
+    longer: 250cm + 5m,
+    area: 2m * 30cm,
+    warm: ROUND(CONVERT(20C, "F"), 2),
+    same: EQUIV(100cm, 1m)
+}
